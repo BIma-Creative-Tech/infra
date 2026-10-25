@@ -1,6 +1,7 @@
 # ADR 0012 — Webmail Roundcube per domain client + ganti password self-service (`webmail.expomedia.id`)
 
-- **Status:** accepted — keputusan user 2026-09-25 (via Lead): webmail di domain client + ganti password self-service
+- **Status:** accepted — keputusan user 2026-09-25 (via Lead): webmail di domain client + ganti password self-service;
+  revisi 2026-10-25: instance kedua `webmail.bimacreative.tech` (§Revisi 2026-10-25)
 - **Tanggal:** 2026-09-25
 - **Penulis:** Infra/DevOps Engineer (merangkap Analyst)
 - **Terkait:** ADR 0005 (mail IPv4, rate limit, SPOOF_PROTECTION), ADR 0009 (pola jembatan ke aksi root — dibandingkan),
@@ -93,7 +94,8 @@ Fakta (diverifikasi 2026-09-25):
 - (+) Tidak ada akses Docker/akun rw di webmail; kompromi Roundcube terbatas pada: sesi user yang login, dan panggilan helper
   yang **tetap memerlukan password lama yang benar** per alamat allowlist (dengan rate limit).
 - (+) Form kontak website independen dari password staf.
-- (−) Semua koneksi IMAP/SMTP webmail tiba di Dovecot/Postfix sebagai `10.100.16.3` (privat, di-whitelist CrowdSec) →
+- (−) Semua koneksi IMAP/SMTP webmail tiba di Dovecot/Postfix sebagai `10.100.16.3` (Expomedia) / `10.100.16.4`
+  (bimacreative.tech, §Revisi 2026-10-25) (privat, di-whitelist CrowdSec) →
   brute force via webmail **tidak** di-ban oleh skenario mail; ditangani di edge (ratelimit-login, CrowdSec 401-bf pada IP
   asli di access log Traefik) + `login_rate_limit` Roundcube. Rate limit Rspamd per user tetap berlaku (30/jam/mailbox).
 - (−) Helper berjalan root di container mailserver (dibutuhkan `setup`). Mitigasi: kode stdlib < 350 baris, hanya di network
@@ -128,3 +130,51 @@ Fakta (diverifikasi 2026-09-25):
    `data/config/pwhelper/`, recreate mailserver (±25 s). `docker network disconnect webmail-edge traefik`.
 4. Form kontak kembali ke info@ (tidak dianjurkan): taruh password info@ di kedua file secret web, provision ulang dengan
    `--smtp-user info@expomedia.id --smtp-from info@expomedia.id`.
+
+## Revisi 2026-10-25 — instance kedua `webmail.bimacreative.tech` (permintaan owner via Lead, GATE 1)
+
+Konteks: mailbox `@bimacreative.tech` (mis. `ade@`, `valdo@`, `billing@`, `info@`) belum punya webmail. Fakta: DNS A
+`webmail.bimacreative.tech` = `31.97.50.221` (1.1.1.1, 8.8.8.8, NS otoritatif `athena`/`apollo.dns-parking.com`), AAAA kosong;
+CAA `0 issue "letsencrypt.org"` (tanpa `accounturi`); RAM `available` ±9.8 GiB sebelum start.
+
+Keputusan:
+
+1. **Satu instance per domain** (pola Decision 2): stack terpisah `webmail/bimacreative/` (project `webmail-bimacreative`,
+   container + service `webmail-bimacreative`), image + digest sama. **SQLite, `des_key`, sesi sendiri** — tidak berbagi
+   dengan instance Expomedia. Nama service sengaja bukan `webmail` (alias DNS compose ganda di `webmail-edge` = Traefik
+   round-robin ke dua instance).
+2. Network: `webmail-edge` (dibagi; Traefik sudah anggota → tanpa recreate Traefik) dan `webmail-mail` dengan
+   **`ipv4_address 10.100.16.4`** (tetap; `.2` mailserver, `.3` webmail Expomedia — pelajaran insiden 2026-10-17).
+   Tidak ada konfigurasi lain yang bergantung pada IP webmail: `mynetworks` Postfix kosong, fail2ban DMS mati
+   (`ENABLE_FAIL2BAN=0`), CrowdSec `crowdsecurity/whitelists` mencakup 10.0.0.0/8, helper hanya me-rate-limit per IP sumber
+   (jadi limit 30/10 mnt berlaku per instance).
+3. IMAP/SMTP `ssl://mail.bimacreative.tech:993` / `tls://mail.bimacreative.tech:587` dengan `extra_hosts
+   mail.bimacreative.tech:10.100.16.2` — `mail.bimacreative.tech` = sertifikat **default** DMS (ADR 0005 #5), tanpa SNI map
+   (ADR 0011 tidak diperlukan); verifikasi CA + nama aktif.
+4. Login hanya `@bimacreative.tech`. **Akun teknis/sistem ditolak login** (konsisten dengan revisi Expomedia 2026-09-25 yang
+   menolak `postmaster@`/`dmarc@`): `postmaster@` (penerima alert, alias `abuse@`), `dmarc@` (rua), `abuse@`, `alerts@`
+   (pengirim `infra-healthcheck`), dan semua local-part berakhiran `noreply`/`no-reply` (`no-reply@` SMTP DRMS,
+   `auth-noreply@` SMTP Keycloak, `drms-noreply@`, `noreply@`). `info@`/`billing@` = mailbox biasa → boleh login.
+5. Ganti password: helper `pwhelper` yang sama, **token sama** (helper hanya mengenal satu token; `pwhelper-secrets.sh`
+   menyalin ke kedua instance). Allowlist + `ade@bimacreative.tech` saja. Allowlist dibaca helper setiap request →
+   **tanpa recreate/restart mailserver**.
+6. Edge: router `webmail-bimacreative` + `webmail-bimacreative-login` (aturan POST login identik), middleware
+   `webmail-security-headers` dipakai bersama, `crowdsec` (AppSec) → headers → `ratelimit-default`/`ratelimit-login`.
+   Sertifikat **langsung `le-http`** (seperti `webmail.expomedia.id` dan `mail-clients.yml`): DNS pre-check lulus di 4
+   resolver; jalur staging→prod Traefik butuh menghapus entri `acme-staging.json` + restart Traefik (traefik.md) — gangguan
+   edge semua host lebih mahal daripada risiko satu kegagalan HTTP-01.
+
+Konsekuensi tambahan:
+- (−) `webmail-edge` dan `webmail-mail` kini punya 2 instance Roundcube → instance saling terjangkau di :8000 dan sama-sama
+  di `proxy_whitelist` (10.100.15.0/24) satu sama lain. Kompromi satu instance tidak memberi kredensial instance lain (des_key
+  & DB terpisah); spoof `X-Forwarded-For` dari instance lain hanya memalsukan baris log. Diterima (kedua instance = image &
+  hardening sama). Bila kelak ada instance untuk client yang berbeda tingkat kepercayaannya: edge sendiri per instance.
+- (−) Token helper bersama: instance mana pun bisa meminta ganti password alamat allowlist domain lain, tetapi **tetap butuh
+  password lama yang benar** (helper memverifikasi via IMAP) + rate limit — setara dengan login IMAP biasa. Pemisahan
+  token per domain = perubahan kode helper (restart pwhelper), ditunda.
+- RAM: +76 MiB terukur setelah start (limit 128m); tmpfs docroot ±33 MiB.
+
+Rollback instance ini saja: hapus `traefik/dynamic/clients/webmail-bimacreative.yml` → `docker exec traefik kill -HUP 1`;
+`docker compose -f /opt/infra/webmail/bimacreative/docker-compose.yml down`; keluarkan `ade@bimacreative.tech` dari
+allowlist → `mail/scripts/bootstrap.sh` + `pwhelper-secrets.sh`. Data `webmail/bimacreative/data/` boleh dibiarkan (hapus =
+konfirmasi Lead). Instance Expomedia tidak tersentuh.

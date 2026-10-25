@@ -1,6 +1,14 @@
 # Webmail (Roundcube) — operasional
 
-ADR 0012, plan 08. Instance pertama: **`https://webmail.expomedia.id`** (client Expomedia, hanya login `@expomedia.id`).
+ADR 0012, plan 08. Instance:
+
+| URL | Stack / container | Login | IP `webmail-mail` |
+|---|---|---|---|
+| **`https://webmail.expomedia.id`** | `webmail/` / `webmail` | hanya `@expomedia.id` | `10.100.16.3` |
+| **`https://webmail.bimacreative.tech`** (2026-10-25) | `webmail/bimacreative/` / `webmail-bimacreative` | hanya `@bimacreative.tech` | `10.100.16.4` |
+
+Perintah di bawah ditulis untuk instance Expomedia; untuk instance bimacreative.tech ganti path ke
+`webmail/bimacreative/` dan nama container ke `webmail-bimacreative` (detail: §Instance bimacreative.tech).
 
 ## Struktur
 
@@ -48,7 +56,7 @@ Pengaturan → Kata Sandi. Aturan (helper): 10–64 karakter; huruf **dan** angk
 dengan password lama atau password default awal; tidak memuat nama mailbox (mis. `sales`). Pesan gagal umum:
 "Tidak dapat menyimpan sandi baru." Setelah sukses sesi tetap aktif; klien email lain (HP/Outlook) harus diisi password baru.
 
-Alamat yang diizinkan: `mail/config/pwhelper/allowlist.txt` (saat ini admin@, info@, sales@expomedia.id). Menambah alamat:
+Alamat yang diizinkan: `mail/config/pwhelper/allowlist.txt` (saat ini admin@, info@, sales@expomedia.id, ade@bimacreative.tech). Menambah alamat:
 edit file → `sudo mail/scripts/bootstrap.sh` (dibaca helper tiap request) → `sudo mail/scripts/pwhelper-secrets.sh` (deny list).
 `noreply@` tidak bisa login webmail; `postmaster@`/`dmarc@` bisa login, tidak bisa ganti password sendiri.
 
@@ -86,7 +94,7 @@ cek `postqueue -p` kosong dulu). Status: `docker exec mailserver supervisorctl s
 - CrowdSec: login gagal = HTTP 401 → `LePresidente/http-generic-401-bf` (POST+401, 6 dalam ±10 s) ban IP publik.
   Hapus ban salah: `docker exec crowdsec cscli decisions delete --ip <ip>`.
 - Roundcube: `login_rate_limit` 3 gagal/menit per user (user yang sudah pernah login).
-- Dovecot/Postfix melihat semua login webmail dari `10.100.16.3` (privat, whitelist CrowdSec) — ban mail per IP tidak berlaku
+- Dovecot/Postfix melihat semua login webmail dari `10.100.16.3` / `10.100.16.4` (privat, whitelist CrowdSec) — ban mail per IP tidak berlaku
   untuk webmail; lihat IP asli di `docker logs webmail | grep userlogins`.
 - AppSec: tidak ada pengecualian untuk webmail (uji 2026-09-25: login, compose, upload 270 KB, kirim → tanpa 403). Bila
   muncul 403 AppSec (mis. isi mail tertentu memicu CRS), buat pengecualian per host + rule, catat di `crowdsec.md`.
@@ -108,3 +116,37 @@ ADR 0012 §Rollback.
 
 ## Akun yang boleh login (update 2026-09-25, keputusan user)
 `login_username_filter` menolak `noreply@`, `postmaster@`, `dmarc@` (akun teknis/sistem — tidak dibutuhkan di webmail). Diverifikasi: postmaster@/dmarc@ → 401, sales@ → 302 ke inbox.
+
+## Instance bimacreative.tech (2026-10-25, ADR 0012 §Revisi 2026-10-25)
+
+| Path | Isi |
+|---|---|
+| `webmail/bimacreative/docker-compose.yml` | project/container/service `webmail-bimacreative`, image + digest = instance Expomedia, `10.100.16.4` |
+| `webmail/bimacreative/config/{webmail.inc.php,apache-webmail.conf}` | IMAP/SMTP `mail.bimacreative.tech` (cert default DMS), filter login, nama produk |
+| `webmail/bimacreative/scripts/bootstrap.sh` | `data/db` + `secrets/des_key` SENDIRI (0400 uid 33, 32 char tanpa newline) |
+| `webmail/bimacreative/{data,secrets}/` | tidak di git; `secrets/pwhelper_token` disalin `mail/scripts/pwhelper-secrets.sh` |
+| `traefik/dynamic/clients/webmail-bimacreative.yml` | router `webmail-bimacreative` + `webmail-bimacreative-login` (memakai `webmail-security-headers` dari file Expomedia) |
+
+```
+sudo /opt/infra/mail/scripts/pwhelper-secrets.sh                 # token → webmail/bimacreative/secrets/pwhelper_token
+sudo /opt/infra/webmail/bimacreative/scripts/bootstrap.sh
+sudo docker compose -f /opt/infra/webmail/bimacreative/docker-compose.yml up -d [--force-recreate]
+docker logs webmail-bimacreative 2>&1 | grep userlogins           # IP asli = X-Forwarded-For
+```
+
+- **Login ditolak** (tanpa koneksi IMAP): domain selain `bimacreative.tech`, `postmaster@`, `dmarc@`, `abuse@`, `alerts@`, dan
+  local-part berakhiran `noreply`/`no-reply` (`no-reply@`, `auth-noreply@`, `drms-noreply@`, `noreply@`). Mailbox teknis baru
+  yang namanya tidak cocok pola itu → tambahkan ke `login_username_filter` + `password_login_exceptions`.
+- Ganti password: allowlist `ade@bimacreative.tech` saja. Menambah alamat bimacreative.tech = sama seperti di atas
+  (allowlist → `mail/scripts/bootstrap.sh` → `pwhelper-secrets.sh`), **tanpa** recreate mailserver.
+- Rotasi token helper (`pwhelper-secrets.sh --rotate-token`) → recreate **kedua** instance webmail.
+- `webmail-edge`/`webmail-mail` dibagi kedua instance (lihat ADR 0012 §Revisi, konsekuensi).
+- Monitoring Uptime Kuma (BELUM, perlu Lead): `https://webmail.bimacreative.tech/` expect 200 + keyword `Webmail Bima Creative`.
+- Rollback: ADR 0012 §Revisi 2026-10-25.
+
+Uji 2026-10-25: healthy ±8 s; sertifikat `CN=webmail.bimacreative.tech`, issuer LE `YE2`, verify 0; HTTP → 308 HTTPS; header
+CSP/XFO/HSTS sama dengan Expomedia; POST login → router `webmail-bimacreative-login@file`; `ade@expomedia.id`, `noreply@`,
+`postmaster` → 401 tanpa baris Dovecot dari `10.100.16.4`; `ade` (password dummy) → Dovecot `auth(ade@bimacreative.tech,
+10.100.16.4)` password mismatch (filter + domain + TLS lolos); helper: `valdo@` → 403 `not_allowlisted`, `ade@` + password
+lama salah → 401 `bad_current`; tanpa egress; instance Expomedia tetap 200 dan menolak `ade@bimacreative.tech`. RAM 76 MiB.
+Login positif `ade@` dengan password asli BELUM diuji (hook menolak membaca file secret) — uji manual oleh owner.
