@@ -1,5 +1,11 @@
 # Operasi — runner GitHub Actions self-hosted (`BIma-Creative-Tech/drms`)
 
+> **Status 2026-11-28: DIBONGKAR** (`ci_runner_state: absent`). Disk `/var/lib/ci-runner/disk.img` (31 GB) + unit
+> `srv-ci.mount` + `/srv/ci` dihapus (alert disk-root), unit supervisor/gc/firewall + network `ci-runner` dilepas lewat
+> `--tags ci_runner`. `/etc/ci-runner` (PAT + env) dipindah ke `/root/ci-runner-retired-20261128` → healthcheck melewati
+> cek CI. Paket sysbox tetap terpasang. Menyalakan lagi: `ci_runner_state: present`, kembalikan `/etc/ci-runner`, lalu
+> semua tag `ci_runner_*` sesuai §1 (disk dibuat ulang, cache kosong).
+
 > **Status 2026-10-14: DIMATIKAN** (`ci_runner_supervisor_enabled: false`, service + path unit disabled/stopped). Repo drms
 > sekarang **public** → CI berjalan di runner GitHub (menit gratis). Runner self-hosted tidak boleh melayani repo public
 > (PR fork menjalankan kode asing di VPS prod). Disk `/srv/ci`, image, sysbox, network tetap ada. Menyalakan lagi (hanya
