@@ -9,6 +9,7 @@ cd /opt/infra/mail-mcp
 sudo scripts/bootstrap.sh                 # network mail-mcp-edge/-mail + connect traefik/mailserver live, .env, auth Traefik
 sudo nano .env                            # isi MCP_EMAIL_SERVER_PASSWORD (password ade@)
 sudo docker compose up -d
+sudo docker exec traefik kill -HUP 1        # file baru di dynamic/platform tidak selalu terdeteksi watch (13-12: router 404 sampai HUP)
 sudo cat /root/mail-mcp-connector-header.txt   # nilai header untuk dialog connector (jangan dibagikan)
 ```
 
