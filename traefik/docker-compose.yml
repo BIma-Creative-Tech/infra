@@ -74,6 +74,8 @@ services:
       webmail-edge: {}
       # ADR 0013 (plan 11): Umami (umami:3000) HANYA di network ini. --internal → tanpa gateway (proxy tetap gw_priority 1).
       analytics-edge: {}
+      # ADR 0020: Mail MCP (mail-mcp:9557) HANYA di network ini. --internal → tanpa gateway. Live: bootstrap mail-mcp.
+      mail-mcp-edge: {}
       # erajaya-loyalty STAGING (erajaya-staging-web:3000) HANYA di network ini. --internal → tanpa gateway (proxy tetap
       # gw_priority 1). Live: `docker network connect erajaya-edge-stg traefik`.
       erajaya-edge-stg: {}
@@ -163,6 +165,10 @@ networks:
     # Dibuat scripts/bootstrap.sh: 10.100.17.0/24 --internal (ADR 0013, plan 11) — anggota: traefik + umami saja.
     external: true
     name: analytics-edge
+  mail-mcp-edge:
+    # Dibuat mail-mcp/scripts/bootstrap.sh: 10.100.44.0/24 --internal (ADR 0020) — anggota: traefik + mail-mcp saja.
+    external: true
+    name: mail-mcp-edge
   erajaya-edge-stg:
     # Dibuat scripts/bootstrap.sh: 10.100.19.0/24 --internal — anggota: traefik + erajaya-staging-web saja.
     external: true
