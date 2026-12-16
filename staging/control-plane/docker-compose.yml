@@ -6,9 +6,9 @@
 name: staging-control-plane
 
 x-hardening: &hardening
-  # Tag pin (short SHA commit main repo control-plane). Override sementara:
-  #   CONTROL_PLANE_TAG=<tag> docker compose up -d
-  image: control-plane:${CONTROL_PLANE_TAG:-a2a69dd}   # 6 jenis usaha baru /daftar (migrasi 0011 aditif; 2026-11-03; E2E jasa OK; rollback 890efa9)
+  # Image di-pin DI SINI di git (tag + digest), bukan di .env: tag bukan secret, deploy = PR, rollback = revert PR.
+  # Dibangun CI repo control-plane (main 9643cc8 = kode 6eb0052 + base Node 24.24.0). CONTROL_PLANE_TAG di .env tidak dipakai lagi.
+  image: ghcr.io/bima-creative-tech/control-plane:sha-9643cc8faa1e@sha256:043353414c0891afc9b2751a7872da8f225eec5865a4e14920920b481b462226
   env_file:
     - .env
   user: "1001:1001"

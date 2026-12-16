@@ -235,6 +235,9 @@ Tag sebelumnya di host: `control-plane:0.1.0-scaffold` (build T12 dari `/opt/src
   dicakup DNS wildcard `*.staging` — pre-check A = `31.97.50.221` @apollo/@athena.dns-parking.com, @1.1.1.1, @8.8.8.8, tanpa AAAA).
 - **Stack:** `/opt/infra/staging/control-plane/` · project compose `staging-control-plane` · image **sama** dengan prod
   (`control-plane:6d94d2b` sejak 2026-09-25, default `${CONTROL_PLANE_TAG:-…}`) — upgrade staging dulu, baru prod (ganti tag di kedua compose).
+  **Sejak 2026-12-16 (P1b A2) staging memakai image GHCR** dari CI repo control-plane, di-pin di compose (tag + digest,
+  `ghcr.io/bima-creative-tech/control-plane:sha-<12>@sha256:…`); `CONTROL_PLANE_TAG` tidak berlaku lagi untuk staging.
+  Deploy = PR yang mengganti baris `image:` lalu `docker compose pull && docker compose up -d`.
 - **Auth:** realm `platform-staging`, client `control-plane` (issuer `https://auth.bimacreative.tech/realms/platform-staging`).
 - **DB:** `control_plane_staging` (role sama, `CONNECTION LIMIT 10`) — lihat `postgres.md`.
 
@@ -280,7 +283,7 @@ docker compose run --rm --no-deps migrate     # migrasi ke control_plane_staging
 docker compose up -d && docker compose ps     # control-plane-staging & -worker (healthy)
 curl -sI https://cp.staging.bimacreative.tech/ | grep -i -E '^HTTP|^location'   # 307 → /login
 ```
-Rollback sama dengan prod (`CONTROL_PLANE_TAG=<tag-lama> docker compose up -d`). Monitor Uptime Kuma:
+Rollback: revert PR pin image → `docker compose pull && docker compose up -d` (migrasi drizzle hanya maju, lihat §Rollback). Monitor Uptime Kuma:
 `Control plane staging (cp.staging)` (`observability/scripts/uptime-kuma-provision.js`, idempoten).
 
 ### Verifikasi (2026-09-23)
