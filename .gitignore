@@ -2,6 +2,13 @@
 .env
 .env.*
 !.env.example
+# Ad-hoc host backups made before live edits (keep out of git; archive off the tree).
+*.bak-*
+*.broken-*
+web/clients/*-predeploy-*.tgz
+web/clients/*-traefik-live-*.yml
+# Routes rendered for throwaway e2e tenants (scripts/render-client-route.sh).
+traefik/dynamic/clients/e2e-*-staging.yml
 **/acme.json
 **/data/
 backups/
