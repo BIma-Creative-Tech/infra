@@ -1,0 +1,22 @@
+# Middleware `crowdsec-ban-only` — sama dengan `crowdsec` (crowdsec.yml) TETAPI AppSec/WAF NONAKTIF:
+# hanya blokir IP yang di-ban (keputusan lokal + blocklist komunitas), tanpa inspeksi request.
+# Keputusan user 2026-11-11 (sesi Lead): API PaceTara (pace-api.bimacreative.tech) tidak boleh diblokir WAF.
+# Dipakai HANYA router pacetara-api & pacetara-api-auth (clients/pacetara.yml); pace-admin tetap `crowdsec`.
+# Rollback: kembalikan middleware router itu ke `crowdsec`.
+http:
+  middlewares:
+    crowdsec-ban-only:
+      plugin:
+        bouncer:
+          enabled: true
+          logLevel: INFO
+          crowdsecMode: stream
+          updateIntervalSeconds: 30
+          updateMaxFailure: 2
+          streamStartupBlock: true
+          crowdsecLapiScheme: http
+          crowdsecLapiHost: crowdsec:8080
+          crowdsecLapiKeyFile: /etc/traefik/secrets/crowdsec-bouncer.key
+          crowdsecAppsecEnabled: false
+          remediationStatusCode: 403
+          httpTimeoutSeconds: 10
