@@ -1,6 +1,6 @@
 # Shared Postgres cluster image (postgres/Containerfile) = postgres 16 + PostGIS, built by CI, not on the VPS
 # (platform blueprint X8). Tag:
-#   ghcr.io/bima-creative-tech/postgres:<pg version>-postgis<postgis version>-<12 char sha>   e.g. 16.16-postgis3.7.0-0123456789ab
+#   ghcr.io/bima-creative-tech/postgres-postgis:<pg version>-postgis<postgis version>-<12 char sha>   e.g. 16.16-postgis3.7.0-0123456789ab
 # Versions come from the FROM line and POSTGIS_PKG_VERSION in the Containerfile. Push only from main after Trivy
 # (HIGH/CRITICAL, ignore-unfixed) and the smoke test pass; deploy: postgres/docker-compose.yml image = tag@digest.
 name: postgres-image
@@ -28,7 +28,7 @@ concurrency:
 
 env:
   TRIVY_IMAGE: aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
-  IMAGE_NAME: ghcr.io/bima-creative-tech/postgres
+  IMAGE_NAME: ghcr.io/bima-creative-tech/postgres-postgis
 
 jobs:
   image:
