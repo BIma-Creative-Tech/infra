@@ -28,13 +28,12 @@ docker exec postgres psql -U postgres -c 'SELECT pg_reload_conf();'
 ./scripts/init-roles.sh
 docker exec postgres psql -U postgres -c '\l' | grep fitlokal       # owner = fitlokal
 
-# 2. Sumber + image  (tag eksplisit, mis. 0.1.0-YYYYMMDDHHMM)
-mkdir -p /home/admin/src/fitlokal-api            # salin isi folder backend/ repo FitLokal ke sini
-cd /home/admin/src/fitlokal-api && docker build -t api-fitlokal:<tag> .
+# 2. Image: dibangun CI repo BIma-Creative-Tech/fitlokal-api (ghcr.io/bima-creative-tech/fitlokal-api),
+#    di-pin tag+digest di docker-compose.yml. Tidak ada build di VPS lagi (2026-12-16).
 
 # 3. Stack + .env
 mkdir -p /opt/infra/web/clients/fitlokal/secrets && chmod 755 /opt/infra/web/clients/fitlokal/secrets
-cp .env.example .env && chmod 600 .env && chown root:root .env     # isi semua nilai; FITLOKAL_TAG=<tag>
+cp .env.example .env && chmod 600 .env && chown root:root .env     # isi semua nilai
 #   DATABASE_URL: pakai PG_FITLOKAL_PASSWORD dari /opt/infra/postgres/.env
 #   NINE_ROUTER_API_KEY: buat key khusus FitLokal di dashboard 9router; NINE_ROUTER_MODEL = model yang mendukung gambar
 
@@ -55,8 +54,9 @@ curl -sS https://fitlokal-api.bimacreative.tech/health            # {"ok":true}
 ```bash
 docker compose -f /opt/infra/web/clients/fitlokal/docker-compose.yml ps
 docker logs --tail 100 api-fitlokal-prod
-# update: salin sumber baru, docker build -t api-fitlokal:<tag-baru> ., ubah FITLOKAL_TAG di .env, docker compose up -d
-# rollback: kembalikan FITLOKAL_TAG lama, docker compose up -d
+# update: merge ke main repo fitlokal-api → CI push :sha-<12> → PR infra mengganti baris image (tag@digest) → merge
+#         = deploy otomatis (GitHub Actions deploy.yml → infra-deploy).
+# rollback: revert PR infra tersebut.
 # backup DB: docker exec postgres pg_dump -U postgres -Fc fitlokal > fitlokal.dump   (simpan terenkripsi)
 ```
 
