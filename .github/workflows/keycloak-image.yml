@@ -1,0 +1,82 @@
+# Image Keycloak teroptimasi (identity/keycloak/Containerfile) dibangun CI, bukan di VPS (platform blueprint P1b A2).
+#   ghcr.io/bima-creative-tech/keycloak:<versi Keycloak>-<12 char sha>   mis. 26.8.1-0123456789ab
+# Versi diambil dari baris FROM di Containerfile. Push hanya dari main setelah Trivy (HIGH/CRITICAL) lolos;
+# deploy: identity/keycloak/docker-compose.yml image = tag@digest hasil job ini.
+name: keycloak-image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - identity/keycloak/Containerfile
+      - .github/workflows/keycloak-image.yml
+  pull_request:
+    paths:
+      - identity/keycloak/Containerfile
+      - .github/workflows/keycloak-image.yml
+  schedule:
+    - cron: "41 2 * * 1" # Senin 02:41 UTC (09:41 WIB): scan ulang CVE baru
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keycloak-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
+  IMAGE_NAME: ghcr.io/bima-creative-tech/keycloak
+
+jobs:
+  image:
+    name: keycloak image (build + trivy + push GHCR)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # hanya job ini yang boleh push ke GHCR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: tentukan tag image
+        id: tags
+        run: |
+          ver="$(sed -n 's#^FROM quay.io/keycloak/keycloak:\([0-9.]*\)@.*#\1#p' identity/keycloak/Containerfile | head -n1)"
+          if ! printf '%s' "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "versi Keycloak tidak terbaca dari Containerfile: '$ver'" >&2; exit 1
+          fi
+          short="${GITHUB_SHA:0:12}"
+          echo "local=keycloak:ci-${short}" >> "$GITHUB_OUTPUT"
+          echo "remote=${IMAGE_NAME}:${ver}-${short}" >> "$GITHUB_OUTPUT"
+          echo "tag image: ${IMAGE_NAME}:${ver}-${short}"
+      - name: docker build
+        env:
+          LOCAL_TAG: ${{ steps.tags.outputs.local }}
+        run: docker build -f identity/keycloak/Containerfile -t "$LOCAL_TAG" identity/keycloak
+      - name: trivy image (HIGH,CRITICAL, ignore-unfixed)
+        env:
+          LOCAL_TAG: ${{ steps.tags.outputs.local }}
+        run: |
+          docker save -o "$RUNNER_TEMP/image.tar" "$LOCAL_TAG"
+          docker run --rm -v "$RUNNER_TEMP:/work:ro" -v "$RUNNER_TEMP/trivy-cache:/root/.cache" "$TRIVY_IMAGE" \
+            image --quiet --input /work/image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+      - name: smoke test (kc.sh --version, USER 1000)
+        env:
+          LOCAL_TAG: ${{ steps.tags.outputs.local }}
+        run: |
+          docker run --rm "$LOCAL_TAG" --version
+          docker image inspect --format '{{.Config.User}}' "$LOCAL_TAG" | grep -qx 1000
+      - name: push ke GHCR (hanya main)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          LOCAL_TAG: ${{ steps.tags.outputs.local }}
+          REMOTE_TAG: ${{ steps.tags.outputs.remote }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$LOCAL_TAG" "$REMOTE_TAG"
+          docker push "$REMOTE_TAG"
+          docker logout ghcr.io
