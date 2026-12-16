@@ -79,16 +79,22 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" >"$HOME/.ssh/deploy_key"
           chmod 600 "$HOME/.ssh/deploy_key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" >"$HOME/.ssh/known_hosts"
-          # Exit 255 = gagal koneksi SSH (2026-12-16: timeout sesaat runner → VPS) → coba lagi, maks 3x.
+          # Exit 255 = gagal koneksi SSH → coba lagi, maks 4x, bergantian port 2221 dan 22. 2026-12-16 dua kali
+          # SYN dari runner tidak pernah sampai ke sshd di 2221 (tanpa log sshd/fail2ban/CrowdSec); port 22 dibuka
+          # permanen sebagai cadangan (group_vars: "jaringan tertentu memblokir 2221"). Host key dicek terhadap entri
+          # [IP]:2221 yang sama lewat HostKeyAlias; forced command berlaku di kedua port. infra-deploy idempoten + flock.
           # Error infra-deploy keluar dengan 64/1 dan TIDAK diulang.
-          for attempt in 1 2 3; do
+          attempt=0
+          for port in 2221 22 2221 22; do
+            attempt=$((attempt + 1))
             rc=0
-            ssh -p 2221 -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes \
-              -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+            ssh -p "$port" -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o HostKeyAlias='[31.97.50.221]:2221' \
+              -o ConnectTimeout=20 -o ServerAliveInterval=30 \
               deploy@31.97.50.221 "deploy ${GITHUB_SHA} ${STACKS}" || rc=$?
             [[ $rc -ne 255 ]] && exit "$rc"
-            echo "::warning::koneksi SSH gagal (percobaan $attempt/3)"
-            sleep 30
+            echo "::warning::koneksi SSH gagal (port $port, percobaan $attempt/4)"
+            sleep 20
           done
           exit 255
       - name: Hapus kunci

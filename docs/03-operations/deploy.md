@@ -8,7 +8,7 @@ ke forced command. Image tiap stack di-pin **tag + digest di git** (compose), ja
 1. PR mengubah file di direktori stack (mis. baris `image:` di `web/clients/bct/docker-compose.yml`) → CI 6 cek hijau → merge.
 2. Workflow `.github/workflows/deploy.yml`, job `plan`: file berubah (`before..sha`) → stack di `deploy/stacks.txt` yang
    direktorinya tersentuh. Tidak ada → selesai tanpa deploy.
-3. Job `deploy` (environment **`production`**, **tanpa approval**: owner 2026-12-16 — merge PR yang sudah lolos CI = persetujuan) → SSH `deploy@31.97.50.221:2221`
+3. Job `deploy` (environment **`production`**, **tanpa approval**: owner 2026-12-16 — merge PR yang sudah lolos CI = persetujuan) → SSH `deploy@31.97.50.221:2221` (retry exit 255 maks 4x bergantian port 2221/22, host key entri `[IP]:2221` via `HostKeyAlias`; 2026-12-16 dua kali timeout di 2221 tanpa jejak di sshd)
    dengan key CI → forced command `/usr/local/sbin/infra-deploy-ssh` hanya menerima `deploy <sha40> <stack>...` →
    `sudo /usr/local/sbin/infra-deploy --rev <sha40> <stack>...`.
 4. `infra-deploy` (root): `flock`; `/opt/infra` harus di branch `main` tanpa perubahan tracked; `git fetch origin main`;
@@ -41,3 +41,8 @@ seperti di `control-plane.md` §Rollback.
 - Peringatan: task ansible `authorized_keys admin` (tag `users`) ber-`exclusive: true` dengan satu key, sedangkan
   user admin di server punya 4 key → **jangan** jalankan `--tags users` sebelum daftar key admin di group_vars dilengkapi.
   Untuk deploy path pakai `--tags deploy_path`.
+
+## Deploy gagal di koneksi SSH
+Bila semua percobaan gagal (exit 255), commit sudah di main tetapi belum diterapkan. Dari VPS (root):
+`infra-deploy --rev <sha40 merge commit> <stack>...` (jalur dan pemeriksaan sama), atau Re-run job di GitHub.
+Contoh 2026-12-16: PR #98 → `infra-deploy --rev <sha> web/clients/pacetara` lokal.
