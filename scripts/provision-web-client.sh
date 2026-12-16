@@ -283,7 +283,17 @@ compose_files="docker-compose.yml"
   [[ -z "$ODOO_URL" ]] || echo "ODOO_URL=${ODOO_URL}"
 } > "$tmpdir/env"
 
-install_if_changed "$COMPOSE_TEMPLATE_DIR/docker-compose.yml" "$STACK_DIR/docker-compose.yml" 0644
+# mem_limit: template = prod 256m; staging 192m (owner opsi 3, 2026-10-04, 90bdb0d: puncak 7 hari ±93 MiB, tmpfs ≤ 80m
+# ikut dihitung). Dirender di sini agar render ulang tidak mengembalikan staging ke 256m.
+if [[ "$WEB_ENV" == staging ]]; then
+  grep -q '^    mem_limit: 256m ' "$COMPOSE_TEMPLATE_DIR/docker-compose.yml" \
+    || die "template web-client: baris 'mem_limit: 256m' tidak ditemukan (override staging 192m)"
+  sed 's|^    mem_limit: 256m .*$|    mem_limit: 192m   # 2026-10-04: 256m → 192m (puncak 7 hari ±93 MiB; tmpfs ≤ 80m ikut dihitung — owner opsi 3)|' \
+    "$COMPOSE_TEMPLATE_DIR/docker-compose.yml" > "$tmpdir/docker-compose.yml"
+  install_if_changed "$tmpdir/docker-compose.yml" "$STACK_DIR/docker-compose.yml" 0644
+else
+  install_if_changed "$COMPOSE_TEMPLATE_DIR/docker-compose.yml" "$STACK_DIR/docker-compose.yml" 0644
+fi
 install_if_changed "$COMPOSE_TEMPLATE_DIR/docker-compose.contact.yml" "$STACK_DIR/docker-compose.contact.yml" 0644
 install_if_changed "$COMPOSE_TEMPLATE_DIR/docker-compose.turnstile.yml" "$STACK_DIR/docker-compose.turnstile.yml" 0644
 install_if_changed "$COMPOSE_TEMPLATE_DIR/docker-compose.umami.yml" "$STACK_DIR/docker-compose.umami.yml" 0644
