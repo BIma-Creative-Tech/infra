@@ -38,8 +38,10 @@ seperti di `control-plane.md` §Rollback.
   `restrict,command="/usr/local/sbin/infra-deploy-ssh"`. sshd `Match User deploy`: tanpa TTY/forwarding.
 - GitHub environment `production` (repo infra): tanpa reviewer, hanya branch `main`; secret `DEPLOY_SSH_KEY` (private key CI) dan
   `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan -p 2221` host). Rotasi: buat key baru → PR `deploy_ci_pubkey` → ansible → ganti secret.
-- Peringatan: task ansible `authorized_keys admin` (tag `users`) ber-`exclusive: true` dengan satu key, sedangkan
-  user admin di server punya 4 key → **jangan** jalankan `--tags users` sebelum daftar key admin di group_vars dilengkapi.
+- Task ansible `authorized_keys admin` (tag `users`) ber-`exclusive: true`: server = persis `infra_ssh_pubkey`
+  (group_vars). 2026-12-17 owner memutuskan hanya kunci itu (SHA256:MsoLhFK1…) yang tetap; 3 kunci lain
+  (athera-claude-migrate-20260929, ditled-deploy@laptop, hermes-desktop@rog-ade; tidak dipakai ≥ 1 bulan) dihapus
+  lewat `--tags users` (check-mode: 1 perubahan). `--tags users` aman dijalankan lagi. Kunci admin baru = PR ke group_vars.
   Untuk deploy path pakai `--tags deploy_path`.
 
 ## Deploy gagal di koneksi SSH
