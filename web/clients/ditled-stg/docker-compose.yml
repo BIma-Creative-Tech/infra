@@ -82,7 +82,7 @@ services:
       retries: 3
       start_period: 40s
       start_interval: 2s
-    mem_limit: 768m
+    mem_limit: 384m   # 2026-12-16 X1: 768m → 384m (puncak working set 15 hari 211 MiB, 0 OOM)
     cpus: 0.5
     pids_limit: 256
 
