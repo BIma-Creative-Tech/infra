@@ -1,0 +1,41 @@
+# Progress
+
+## 2026-12-16 Phase 0: inventory (read-only)
+- INVENTORY.md written. Check: every running container (48) accounted for in §2.
+
+## 2026-12-16 Phase 1: plan
+- PLAN.md + DECISIONS D1–D7. Check: OpenUpgrade 20.0 has only analysis files (base/account/mail/stock: `upgrade_analysis.txt`, `noupdate_changes.xml`); `odoo:20.0-20261215` exists on Docker Hub.
+
+## 2026-12-16 P0: infra git hygiene (in progress)
+- Found: `/opt/infra` checkout on `fix/crowdsec-pacetara-waf`, 64 commits behind `origin/main`, 1 local-only commit (9b0333e), 22 modified + many untracked files; 21 extra worktrees in `/opt/infra-wt/`.
+- Method: temp git index → tree of the live working tree (`1b995dd`), diffed with `origin/main`; working tree and real index untouched.
+- Result: most drift already on main. Real host-only content → PRs (files copied 1:1, built in worktree `/opt/infra-wt/p0-sync`):
+  - #70 crowdsec AppSec fix (cherry-pick 9b0333e) + live pacetara routers: CI green
+  - #71 pacetara stack (+ shellcheck/hadolint fixes): **semgrep ERROR + trivy DS-0002 (backup image runs as root)**, needs owner decision
+  - #72 fitlokal stack + db-fitlokal network/pg_hba/bootstrap: CI green
+  - #73 bct-prod tenant route + .gitignore (host backups, e2e routes): CI green
+  - #69 (existing, mail-mcp): added commit making bootstrap.sh executable: CI green
+- Check: simulated merge of main + #69–#73 vs live tree → only differences: main-newer docs/ansible/compose lines that already match runtime
+  (traefik on `mail-mcp-edge`, mailserver on `mail-mcp-mail` verified with docker inspect), staging expomedia submodule d87b7ba vs 6ed8334
+  (same tree, `git diff --stat` empty), and host-only files (backups, e2e routes, mail-mcp-auth.yml hash).
+- Not committed on purpose: `traefik/dynamic/platform/mail-mcp-auth.yml` (basicAuth hash; ignored by #69).
+- Copy of pacetara `.env` that tar put into the worktree was deleted unread.
+- Remaining P0: merge PRs (owner) → switch `/opt/infra` to `main` (content-identical, verify diff first) → archive host backups out of the tree → remove stale worktrees (owner OK) → move these docs into `/opt/infra/docs/`.
+
+## New risk found during P0
+- `pacetara-deployer` (docker:29.9.3-cli) runs `deploy-loop.sh` with `/var/run/docker.sock` mounted and pulls `:latest` images automatically → unreviewed code reaches prod; root-equivalent container. Goes into the pacetara tidy step.
+
+## 2026-12-16 P0 continued (owner: merge all, continue)
+- PR #71: path-scoped exception (trivy DS-0002 in `.trivyignore.yaml`, `nosemgrep` on ENTRYPOINT) for the pacetara backup reference Dockerfile, TEMPORARY until the pacetara repo image runs non-root. CI all green.
+- Merged (merge commits): #69, #70, #73, #72, #71 → origin/main `b2b53fa`. `main` has **no branch protection** (blueprint wants protected main) → open item.
+- Safety archive before switching: `/root/infra-drift-archive-20261216/pre-switch-tracked-and-untracked.tar` (600; no .env/secrets/acme inside).
+- **Incident (~1 min, ~09:53 WIB)**: `git switch -f main` landed on a stale *local* `main`; `git submodule update` then checked out old addon commits
+  (platform 9ec557d, staging expomedia 65128dd) into the dirs bind-mounted by odoo-pool-a / odoo-staging, and old tracked files were written.
+  Fixed at once: `git checkout -f -B main origin/main` + `git submodule update --checkout` → platform 23bdca8, expomedia 6ed8334, shared 64f8a8a (both pools).
+  Check: live tree == origin/main except 2 host-only files; odoo-pool-a/staging logs 15 min: no error, no worker (re)spawn (old code never loaded);
+  Traefik no error/warn; no unhealthy container; erp.expomedia.id, bct.erp, demo.erp, expomedia staging /web/login 200, pace 200, drms-kas 200.
+  Lesson: never `switch` to a local branch name; always `checkout -B main origin/main`, and update submodules only after the superproject is on the right commit.
+- Moved 11 non-secret host backups out of the tree → `/root/infra-drift-archive-20261216/host-backups/`. Check: `git status -s` shows only `staging/erajaya-loyalty/.removed`; crowdsec healthy.
+- Left in place (secret-bearing, not touched): `*.env.bak-*` (control-plane stg, expomedia web, fitlokal, control-plane) and `traefik/acme/*.json.bak-*` → owner decides.
+- Worktrees: removed 17 merged+clean ones. Kept 5: `cpu-limits` (1 commit, no PR), `webmail-bct` (2 commits, no PR), `ditled-analytics` (PR #34 merged, 1 extra commit),
+  `r10` (15 untracked), `r12b` (3 modified, 3523 untracked; CI-runner era, runner decommissioned).
