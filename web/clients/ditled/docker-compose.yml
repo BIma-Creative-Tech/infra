@@ -1,10 +1,11 @@
-# Website Dit. LED "Jelajah" (Next.js 15 + Payload CMS 3) — deploy SEMENTARA di ditled.bimacreative.tech,
+# Website Dit. LED "Jelajah" (Next.js 16 + Payload CMS 3) — deploy SEMENTARA di ditled.bimacreative.tech,
 # sebelum klien punya VPS sendiri. Stack ditulis manual (pola web/control-plane), BUKAN hasil
 # provision-web-client.sh: aplikasi ini stateful (CMS) → butuh volume data dan memori lebih besar
 # daripada template website client statis. Lihat README.md di direktori ini.
 #
-# Image dibangun LOKAL dari sumber di /home/admin/src/led-website (Dockerfile repo aplikasi):
-#   docker build --build-arg NEXT_PUBLIC_SERVER_URL=https://ditled.bimacreative.tech -t web-ditled:<tag> .
+# Image dibangun CI repo bctech-adm/led-website (job image-prod, NEXT_PUBLIC_SERVER_URL=https://ditled.bimacreative.tech)
+# dan di-push ke ghcr.io/bctech-adm/led-website:sha-<12>. Tag + digest DIPIN di file ini (git), bukan di file env:
+# tag bukan secret -> deploy = PR, rollback = revert PR.
 # Kontrak image: port 3000, GET /api/health → 200, uid 1001:1001, rootfs read-only (tulis: /tmp, /app/.next/cache,
 # dan volume /data = unggahan media/attachments; DB = Postgres shared, network db-ditled).
 # Tidak ada port di-publish; Traefik → http://web-ditled-prod:3000 (network web-edge,
@@ -13,7 +14,7 @@ name: web-ditled-prod
 
 services:
   web:
-    image: web-ditled:${DITLED_TAG:?DITLED_TAG wajib (tag image, lihat README)}
+    image: ghcr.io/bctech-adm/led-website:sha-c2a5b4e8b88e@sha256:c107d28a5703c722d61beaed5a9dbbb6ce347cbec6a17834de44e7d0775ca264
     container_name: web-ditled-prod
     restart: unless-stopped
     user: "1001:1001"

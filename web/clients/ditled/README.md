@@ -15,7 +15,7 @@ tanpa port publik, router Traefik `traefik/dynamic/clients/web-ditled-prod.yml`.
 |---|---|
 | Sumber aplikasi (untuk build image) | `/home/admin/src/led-website` (salinan, bukan git) |
 | Data persisten: `dittel.db`, `media/`, `attachments/` | `/srv/ditled/data` (1001:1001, 0700) |
-| Secret | `.env` di direktori ini (600 root): `PAYLOAD_SECRET`, `DITLED_TAG` |
+| Secret | `.env` di direktori ini (600 root): `PAYLOAD_SECRET` (tag image TIDAK di sini; dipin di `docker-compose.yml`) |
 | Admin CMS | `https://ditled.bimacreative.tech/admin` |
 
 ## Operasi
@@ -25,11 +25,9 @@ tanpa port publik, router Traefik `traefik/dynamic/clients/web-ditled-prod.yml`.
 docker compose -f /opt/infra/web/clients/ditled/docker-compose.yml ps
 docker logs --tail 100 web-ditled-prod
 
-# update aplikasi: salin sumber baru ke /home/admin/src/led-website, lalu
-cd /home/admin/src/led-website
-docker build --build-arg NEXT_PUBLIC_SERVER_URL=https://ditled.bimacreative.tech -t web-ditled:<tag-baru> .
-sed -i 's/^DITLED_TAG=.*/DITLED_TAG=<tag-baru>/' /opt/infra/web/clients/ditled/.env
-cd /opt/infra/web/clients/ditled && docker compose up -d      # rollback: kembalikan DITLED_TAG lama, up -d lagi
+# update aplikasi: merge ke main di bctech-adm/led-website -> CI push ghcr.io/bctech-adm/led-website:sha-<12>;
+# PR infra yang mengganti baris image: (tag + digest) di docker-compose.yml, lalu setelah merge:
+cd /opt/infra/web/clients/ditled && docker compose pull web && docker compose up -d web   # rollback: revert PR, ulangi
 
 # backup data (DB + unggahan)
 tar czf /root/ditled-data-$(date +%F).tgz -C /srv/ditled data
