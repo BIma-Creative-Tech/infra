@@ -22,7 +22,7 @@ SERVICES="migrate api worker wa-otp admin web backup"
 # Layanan yang berjalan terus (migrate selesai lalu berhenti, tidak di-rollback).
 RUNNING="api worker wa-otp admin web backup"
 BAD_FILE="${BAD_FILE:-/tmp/pacetara-bad-images}"
-cd "$STACK_DIR"
+cd "$STACK_DIR" || exit 1
 C="docker compose -f docker-compose.yml -f docker-compose.vps.yml"
 
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*"; }
