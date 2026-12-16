@@ -1,0 +1,97 @@
+# Shared Postgres cluster image (postgres/Containerfile) = postgres 16 + PostGIS, built by CI, not on the VPS
+# (platform blueprint X8). Tag:
+#   ghcr.io/bima-creative-tech/postgres:<pg version>-postgis<postgis version>-<12 char sha>   e.g. 16.16-postgis3.7.0-0123456789ab
+# Versions come from the FROM line and POSTGIS_PKG_VERSION in the Containerfile. Push only from main after Trivy
+# (HIGH/CRITICAL, ignore-unfixed) and the smoke test pass; deploy: postgres/docker-compose.yml image = tag@digest.
+name: postgres-image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - postgres/Containerfile
+      - .github/workflows/postgres-image.yml
+  pull_request:
+    paths:
+      - postgres/Containerfile
+      - .github/workflows/postgres-image.yml
+  schedule:
+    - cron: "47 2 * * 1" # Monday 02:47 UTC (09:47 WIB): rescan for new CVEs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgres-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.74.0@sha256:62b1e65e8869bc4b4c6aa4fa2b21595256c7c2f6018a9d9ad61caf87187c1969
+  IMAGE_NAME: ghcr.io/bima-creative-tech/postgres
+
+jobs:
+  image:
+    name: postgres image (build + trivy + smoke + push GHCR)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # only this job may push to GHCR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: determine image tag
+        id: tags
+        run: |
+          pg="$(sed -n 's#^FROM postgres:\([0-9.]*\)-bookworm@.*#\1#p' postgres/Containerfile | head -n1)"
+          gis="$(sed -n 's#^ARG POSTGIS_PKG_VERSION=\([0-9.]*\)+.*#\1#p' postgres/Containerfile | head -n1)"
+          if ! printf '%s' "$pg" | grep -Eq '^[0-9]+\.[0-9]+$' || ! printf '%s' "$gis" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "versions not readable from Containerfile: pg='$pg' postgis='$gis'" >&2; exit 1
+          fi
+          short="${GITHUB_SHA:0:12}"
+          echo "local=postgres:ci-${short}" >> "$GITHUB_OUTPUT"
+          echo "remote=${IMAGE_NAME}:${pg}-postgis${gis}-${short}" >> "$GITHUB_OUTPUT"
+          echo "image tag: ${IMAGE_NAME}:${pg}-postgis${gis}-${short}"
+      - name: docker build
+        env:
+          LOCAL_TAG: ${{ steps.tags.outputs.local }}
+        run: docker build -f postgres/Containerfile -t "$LOCAL_TAG" postgres
+      - name: trivy image (HIGH,CRITICAL, ignore-unfixed)
+        env:
+          LOCAL_TAG: ${{ steps.tags.outputs.local }}
+        run: |
+          docker save -o "$RUNNER_TEMP/image.tar" "$LOCAL_TAG"
+          docker run --rm -v "$RUNNER_TEMP:/work:ro" -v "$RUNNER_TEMP/trivy-cache:/root/.cache" "$TRIVY_IMAGE" \
+            image --quiet --input /work/image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+      - name: smoke test (initdb as 999, no gosu, PostGIS + pg_trgm)
+        env:
+          LOCAL_TAG: ${{ steps.tags.outputs.local }}
+        run: |
+          docker image inspect --format '{{.Config.User}}' "$LOCAL_TAG" | grep -qx '999:999'
+          docker run --rm --entrypoint sh "$LOCAL_TAG" -c "! command -v gosu"
+          docker run -d --name pg-smoke --user 999:999 -e POSTGRES_PASSWORD=smoke "$LOCAL_TAG"
+          for _ in $(seq 1 60); do
+            if docker exec pg-smoke pg_isready -U postgres -q && \
+               docker exec pg-smoke psql -U postgres -Atc 'select 1' >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          docker exec pg-smoke psql -U postgres -v ON_ERROR_STOP=1 -Atc "
+            select version();
+            create extension postgis; create extension postgis_topology;
+            create extension fuzzystrmatch; create extension pg_trgm;
+            select postgis_full_version();
+            select st_astext(st_transform(st_setsrid(st_makepoint(106.8, -6.2), 4326), 3857));"
+          docker rm -f pg-smoke
+      - name: push to GHCR (main only)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          LOCAL_TAG: ${{ steps.tags.outputs.local }}
+          REMOTE_TAG: ${{ steps.tags.outputs.remote }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$LOCAL_TAG" "$REMOTE_TAG"
+          docker push "$REMOTE_TAG"
+          docker logout ghcr.io
