@@ -93,7 +93,10 @@ jobs:
               -o ConnectTimeout=20 -o ServerAliveInterval=30 \
               deploy@31.97.50.221 "deploy ${GITHUB_SHA} ${STACKS}" || rc=$?
             [[ $rc -ne 255 ]] && exit "$rc"
-            echo "::warning::koneksi SSH gagal (port $port, percobaan $attempt/4)"
+            # IP publik runner untuk diagnosis (dicocokkan dengan `cscli decisions list -a` / log sshd di VPS):
+            # 2026-12-16 91 IP rentang GitHub Actions ada di blocklist komunitas CrowdSec (CAPI) bouncer firewall.
+            runner_ip=$(curl -fsS --max-time 5 https://checkip.amazonaws.com 2>/dev/null || echo "?")
+            echo "::warning::koneksi SSH gagal (port $port, percobaan $attempt/4, IP runner ${runner_ip})"
             sleep 20
           done
           exit 255
