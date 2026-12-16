@@ -74,3 +74,23 @@
   and its RESOLVED email went out (swap alarm cleared by reboot), mcp-mail endpoint 403 (unchanged).
 - Permanent fix: PR pins mail-mcp to `ipv4_address: 10.100.45.3`. Scan of all networks: `mail-mcp-mail` was the only network mixing fixed and dynamic IPs
   (`webmail-mail` has fixed IPs for all members).
+
+## 2026-12-16 P1b A1 pacetara pin + limits (owner: "sekarang saja")
+- PR #78 merged (main dc55471): third-party images tag@digest (running digests), cpus postgres 1.0 / redis 0.25 / s3 0.5 / backup 0.5 / deployer 0.25. Own images stay :latest until A4.
+- Applied 10:45:38–10:46:09 WIB: `docker stop pacetara-deployer` → `/opt/infra` `checkout -B main origin/main` → `compose up -d --no-build --pull never`. Recreated postgres, redis, s3, backup, deployer; migrate + s3-init exit 0.
+- Check: all healthy, NanoCpus set, Config.Image shows @sha256, pace 200, pace-admin 200, pace-api/health 200. Transient api/worker redis EAI_AGAIN/ETIMEDOUT only during the restart, 0 errors after. Deployer loop restarted. Worktree p1b-a1 removed.
+
+## 2026-12-16 P1b A2 CI images → GHCR, rollout (owner OK per step)
+- CI image jobs (push to GHCR only from main, Trivy HIGH/CRITICAL gate): web-expomedia#1 (fa28640), control-plane#18 (9643cc8), infra#79 keycloak (6de6ab8, base 26.8.1 → 26.8.3), led-website#9 (c2a5b4e, Next 16.5.2 / Payload 3.96.0 / sharp 0.35.6).
+- Images are now pinned by **tag + digest in git** (not in the stack env file; deploy = PR, rollback = revert + pull/up):
+  - ditled stg #80, prod #81 — `ghcr.io/bctech-adm/led-website:sha-c2a5b4e8b88e[-stg]` (DB + data backups in /root/ditled-{stg,prod}-backup).
+  - control-plane stg #82, prod #84 — `ghcr.io/bima-creative-tech/control-plane:sha-9643cc8faa1e` (code == 6eb0052, no new migrations).
+  - keycloak #85 — `ghcr.io/bima-creative-tech/keycloak:26.8.3-6de6ab88e663`, applied 15:20 WIB (~45 s SSO down). Realms migrated to 26.8.3
+    → rollback to 26.8.1 needs a restore of `/root/keycloak-backup/keycloak-20261216-151850-pre-26.8.3.dump`.
+- web-expomedia stg + prod: rendered template (image comes from WEB_IMAGE in the stack env file, which Claude may not edit) → owner re-ran
+  `provision-web-client.sh` via `/root/work/expomedia-ghcr.sh staging|prod` (keeps a copy of the env file, reads current values with sed).
+  Now `ghcr.io/bima-creative-tech/web-expomedia:sha-fa28640f82a1`. The re-render reset staging mem 192m → 256m (template = prod value)
+  → #83: the script renders 192m for staging. #84 also tracks the prod odoo render.
+- Checks after each step: containers healthy, pages/sitemaps 200, login/auth 200, no error logs; 48 containers healthy at the end.
+- bct-website#7 + web-starter#4: Node 24.24.0 base (`sha256:15a7b52d…`) for the red scheduled Trivy (7 HIGH busybox/openssl).
+- Open: fitlokal (source not in git; repo location to be decided by the owner).
