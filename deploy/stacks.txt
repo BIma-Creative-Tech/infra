@@ -6,6 +6,7 @@
 # postgres, observability, drms-proyekkas (image via .env).
 web/clients/bct
 web/clients/expomedia
+web/clients/fitlokal
 web/clients/ditled
 web/clients/ditled-stg
 web/control-plane
