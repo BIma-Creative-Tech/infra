@@ -9,6 +9,9 @@ x-limits: &logging
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
 
+# P1b A1 (platform blueprint, 2026-12-16): CPU-limit juga untuk postgres/redis/s3/backup/deployer; image pihak
+# ketiga dipin tag@digest = digest yang sedang berjalan. Image sendiri tetap :latest sampai deployer diganti
+# deploy-by-tag (P1b A4), karena deployer menarik :latest.
 services:
   caddy:
     profiles: ["caddy"]   # nonaktif di VPS bersama
@@ -59,16 +62,19 @@ services:
     container_name: pacetara-postgres
     <<: *logging
     mem_limit: 1g
+    cpus: 1.0
 
   redis:
     container_name: pacetara-redis
     <<: *logging
     mem_limit: 256m
+    cpus: 0.25
 
   s3:
     container_name: pacetara-s3
     <<: *logging
     mem_limit: 512m
+    cpus: 0.5
 
   tiles:
     container_name: pacetara-tiles
@@ -87,13 +93,14 @@ services:
     container_name: pacetara-backup
     <<: *logging
     mem_limit: 256m
+    cpus: 0.5
 
   # Deploy otomatis berbasis tarik (infra/deployer/deploy-loop.sh). Memegang docker.sock (setara
   # akses root ke Docker), jadi: image resmi `docker` dengan versi terkunci, tanpa jaringan sendiri
   # (penarikan image dilakukan daemon Docker), dan berkas stack dipasang read-only.
   # Path harus sama dengan di host karena bind mount Compose di-resolve oleh daemon di host.
   deployer:
-    image: docker:29.9.3-cli
+    image: docker:29.9.3-cli@sha256:2357639ad1ea7d0194134bf3292622fd4e562483966ed674e5d7c945b5f3b28d
     container_name: pacetara-deployer
     restart: unless-stopped
     network_mode: none
@@ -106,6 +113,7 @@ services:
     entrypoint: ["/bin/sh", "/opt/infra/web/clients/pacetara/infra/deployer/deploy-loop.sh"]
     <<: *logging
     mem_limit: 128m
+    cpus: 0.25
     security_opt: ["no-new-privileges:true"]
 
 networks:
