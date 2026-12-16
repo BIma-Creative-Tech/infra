@@ -43,14 +43,17 @@
     manage_dir: true
     state: present
 
-- name: authorized_keys deploy (restrict — tanpa PTY/forwarding, man sshd AUTHORIZED_KEYS)
+- name: authorized_keys deploy (restrict + forced command infra-deploy-ssh; admin + CI, P1b A3)
+  # Kedua key HANYA bisa menjalankan `deploy <sha40> <stack>...` (infra-deploy-ssh → sudo infra-deploy --rev).
+  # Admin tetap punya akses penuh lewat user admin.
   ansible.posix.authorized_key:
     user: "{{ deploy_user }}"
-    key: "{{ infra_ssh_pubkey }}"
-    key_options: restrict
+    key: "{{ [infra_ssh_pubkey, deploy_ci_pubkey] | join('\n') }}"
+    key_options: 'restrict,command="{{ deploy_ssh_wrapper_path }}"'
     exclusive: true
     manage_dir: true
     state: present
+  tags: [deploy_path]
 
 - name: Mode authorized_keys 600
   ansible.builtin.file:
@@ -59,6 +62,7 @@
     group: "{{ item }}"
     mode: "0600"
   loop: ["{{ admin_user }}", "{{ deploy_user }}"]
+  tags: [deploy_path]
 
 - name: Wrapper deploy root-owned 755
   ansible.builtin.template:
@@ -68,6 +72,35 @@
     group: root
     mode: "0755"
     validate: /usr/bin/bash -n %s
+  tags: [deploy_path]
+
+- name: Wrapper SSH forced command root-owned 755 (berjalan sebagai deploy)
+  ansible.builtin.template:
+    src: infra-deploy-ssh.sh.j2
+    dest: "{{ deploy_ssh_wrapper_path }}"
+    owner: root
+    group: root
+    mode: "0755"
+    validate: /usr/bin/bash -n %s
+  tags: [deploy_path]
+
+- name: Direktori allowlist deploy
+  ansible.builtin.file:
+    path: "{{ deploy_allowlist_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  tags: [deploy_path]
+
+- name: Allowlist stack deploy (dari deploy/stacks.txt di repo)
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../deploy/stacks.txt') }}\n"
+    dest: "{{ deploy_allowlist_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  tags: [deploy_path]
 
 - name: Sudoers deploy -> hanya wrapper (tanpa wildcard)
   community.general.sudoers:
@@ -78,8 +111,10 @@
     nopassword: true
     validation: required
     state: present
+  tags: [deploy_path]
 
 - name: Validasi seluruh sudoers
   ansible.builtin.command: visudo -c
   changed_when: false
   check_mode: false
+  tags: [deploy_path]
