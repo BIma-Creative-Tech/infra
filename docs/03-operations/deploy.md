@@ -25,7 +25,7 @@ Manual dari GitHub: Actions → deploy → *Run workflow* → isi stack (spasi).
 `deploy/stacks.txt` (repo) → `/etc/infra-deploy/stacks` (ansible). Mengubahnya: PR, lalu di server
 `cd /opt/infra/ansible && /opt/ansible-venv/bin/ansible-playbook site.yml --tags deploy_path --check --diff` → tanpa `--check`.
 Sengaja tidak di allowlist: Odoo (submodule + `-u` modul), Keycloak (SSO), mail, Traefik, Postgres, observability,
-pacetara (A4), DRMS (image via `.env`).
+DRMS (image via `.env`).
 
 ## Rollback
 

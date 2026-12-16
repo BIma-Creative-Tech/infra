@@ -3,7 +3,7 @@
 # Dirender ke /etc/infra-deploy/stacks oleh ansible (role users, tag deploy_path) — ubah di sini lewat PR, lalu jalankan
 # `ansible-playbook site.yml --tags deploy_path`.
 # Sengaja TIDAK di sini (deploy manual): odoo/* (submodule addons, -u modul), identity/keycloak (SSO), mail, traefik,
-# postgres, observability, pacetara (A4), drms-proyekkas (image via .env).
+# postgres, observability, drms-proyekkas (image via .env).
 web/clients/bct
 web/clients/expomedia
 web/clients/ditled
@@ -13,3 +13,4 @@ staging/web-clients/bct
 staging/web-clients/expomedia
 staging/web-clients/starter
 staging/control-plane
+web/clients/pacetara
