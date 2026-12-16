@@ -79,9 +79,18 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" >"$HOME/.ssh/deploy_key"
           chmod 600 "$HOME/.ssh/deploy_key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" >"$HOME/.ssh/known_hosts"
-          ssh -p 2221 -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
-            deploy@31.97.50.221 "deploy ${GITHUB_SHA} ${STACKS}"
+          # Exit 255 = gagal koneksi SSH (2026-12-16: timeout sesaat runner → VPS) → coba lagi, maks 3x.
+          # Error infra-deploy keluar dengan 64/1 dan TIDAK diulang.
+          for attempt in 1 2 3; do
+            rc=0
+            ssh -p 2221 -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+              deploy@31.97.50.221 "deploy ${GITHUB_SHA} ${STACKS}" || rc=$?
+            [[ $rc -ne 255 ]] && exit "$rc"
+            echo "::warning::koneksi SSH gagal (percobaan $attempt/3)"
+            sleep 30
+          done
+          exit 255
       - name: Hapus kunci
         if: always()
         run: rm -f "$HOME/.ssh/deploy_key"
