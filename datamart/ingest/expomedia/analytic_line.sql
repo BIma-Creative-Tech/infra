@@ -2,7 +2,7 @@
 -- atau akun analitik proyek (account_id: konsumsi MO, permintaan barang, tagihan vendor). Pendapatan (category
 -- 'invoice') tidak diambil — nilai SPK dari sale_order. Tanpa nama/keterangan baris (minimisasi data).
 -- plan 20 #8: satu proyek bisa dipakai beberapa SPK (SPK per lokasi) → so_exact = SPK pasti dari dokumen (task SPK,
--- SPK timesheet, kunci Lacak Dokumen jurnal / MO); bila tidak ada, so_id = SPK pertama proyek (so_exact false) dan
+-- SPK timesheet, kunci Lacak Dokumen jurnal / MO / Permintaan Barang (picking_entry, user 2026-11-29)); bila tidak ada, so_id = SPK pertama proyek (so_exact false) dan
 -- mart membagi biaya itu pro-rata ke SPK-SPK proyek. Kunci dibaca lewat to_jsonb (NULL di DB tanpa modul).
 -- is_expense: jurnal Expense / Petty Cash (custom_doc_trace_expense) → biaya lain-lain, bukan "jasa ditagih".
 WITH spk_project AS (
@@ -15,6 +15,9 @@ WITH spk_project AS (
          coalesce(t.sale_order_id, a.order_id, (to_jsonb(am) ->> 'x_custom_trace_order_id')::int,
                   (SELECT (to_jsonb(mo) ->> 'x_custom_trace_order_id')::int FROM mrp_production mo
                     WHERE a.category = 'manufacturing_order' AND mo.name = a.name AND mo.company_id = a.company_id
+                    LIMIT 1),
+                  (SELECT (to_jsonb(pk) ->> 'x_custom_trace_order_id')::int FROM stock_picking pk
+                    WHERE a.category = 'picking_entry' AND pk.name = a.name AND pk.company_id = a.company_id
                     LIMIT 1)) AS exact_so_id,
          (am.id IS NOT NULL AND ((to_jsonb(am) ->> 'petty_cash_request_id') IS NOT NULL
                                  OR EXISTS (SELECT 1 FROM hr_expense e WHERE e.account_move_id = am.id))) AS is_expense

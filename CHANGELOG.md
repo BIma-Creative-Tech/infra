@@ -8,7 +8,23 @@ file `VERSION`.
 
 ## [Unreleased]
 
+### Added
+- BCTOne (ADR 0019) dispatcher **1.5.0**: `bctone_tenant_config` `args.pack` menerima 6 pack industri baru selain
+  `fnb|retail` — `jasa` (sale_management, project, hr_timesheet, sale_timesheet, crm), `bengkel` (POS, stock, repair,
+  sales, purchase), `distribusi` (stock, sales, purchase, crm), `manufaktur` (mrp, stock, sales, purchase), `kecantikan`
+  (POS, stock), `lainnya` (sales, project); semua + `l10n_id`, hanya modul Odoo CE yang ada di image pool-a. Aditif:
+  pack lama tidak berubah. Pasang via role `infra_jobs` sebelum CP mengirim pack baru.
+
 ### Fixed
+- prioritas CPU (insiden 2026-10-13 22:30 WIB, branch `feat/devops-cpu-priority`): DRMS prod tidak bisa dipakai karena 5
+  container ad-hoc `docker run node:24 … npm ci/tsc/vitest` paralel berbobot CPU sama dengan prod (4 vCPU + steal ±70%).
+  Perbaikan live Lead dikodifikasi:
+  - role `cpu_priority`: timer 60 s `cpu-priority-guard` → `docker update` (live, tanpa restart) cpu-shares prod 10240
+    (weight 639) / staging 512 (59) / ad-hoc 64 + `--cpus 1.0`; observability & job runner CI tidak disentuh; drop-in
+    `user.slice` `CPUWeight=20`. Bobot sengaja TIDAK di compose stack inti (hash config → recreate saat `up -d`);
+  - `sysctl_swap`: `swap_extra_files` (opsional) — `/swapfile2` 4 GiB (sudah live → run tanpa perubahan);
+  - DRMS prod compose: `drms-pk-web` `cpus` 0.75 → 1.5, `cpu_shares: 10240` web + worker (berlaku saat deploy berikutnya).
+  Ops `docs/03-operations/cpu-priority.md`.
 - crowdsec AppSec rule **19104** (2026-10-05): password grant client `admin-cli` di realm `drms`/`drms-staging` diblok di
   edge (403) — Keycloak 26 tidak mengizinkan mengubah client bawaan itu. `docs/03-operations/crowdsec.md`.
 - ci_runner supervisor (2026-10-05): watchdog **job diterima tapi tidak pernah mulai** — `Acknowledging runner request`
@@ -20,6 +36,13 @@ file `VERSION`.
   `drms` gagal 2× (bff95ac, 3dd8a96). Runbook `docs/03-operations/ci-runner.md` §1.
 
 ### Added
+- web Dit. LED SEMENTARA `ditled.bimacreative.tech` (2026-10-09, DB Postgres 2026-10-18, branch `feat/web-ditled-postgres`;
+  `web/clients/ditled/README.md`) sampai klien (Komdigi) punya VPS sendiri:
+  - stack manual `web/clients/ditled` (Next.js 15 + Payload CMS 3, image dibangun di VPS, volume unggahan
+    `/srv/ditled/data`) + router `traefik/dynamic/clients/web-ditled-prod.yml` (crowdsec → security-headers → ratelimit);
+  - live: network `db-ditled` 10.100.30.0/24 (`--internal`, `docker network connect` tanpa recreate Postgres), DB/role
+    owner `ditled` (limit 10; Σ CONNECTION LIMIT 206 → 216, overcommit plafon seperti erajaya), baris pg_hba (di tempat +
+    reload). Skema = migrasi Payload aplikasi (prodMigrations saat start); isi disalin sekali dari SQLite lama.
 - erajaya-loyalty STAGING (2026-10-07, branch `feat/infra-erajaya-loyalty-staging`; runbook
   `docs/runbooks/erajaya-loyalty-staging.md`):
   - live: network `db-erajaya-stg` 10.100.29.0/24 + `erajaya-edge-stg` 10.100.19.0/24 (keduanya `--internal`), DB/role owner

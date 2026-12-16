@@ -1,38 +1,101 @@
 #!/usr/bin/env bash
 # {{ ansible_managed }}
-# infra-deploy <stack> — satu-satunya perintah sudo milik user "{{ deploy_user }}" (plan 01 §4, CLAUDE.md §3.7).
-# Root-owned 755; memvalidasi argumen dengan whitelist regex lalu menjalankan
-# `docker compose pull && docker compose up -d --remove-orphans` di {{ infra_root }}/<stack>.
-# Versi minimal (T01). Healthcheck + smoke test + rollback tag image ditambahkan di task CI/CD.
+# infra-deploy — satu-satunya perintah sudo milik user "{{ deploy_user }}" (plan 01 §4, CLAUDE.md §3.7; P1b A3 2026-12-16).
+# Root-owned 755. Dua mode:
+#   infra-deploy <stack>                         deploy checkout {{ infra_root }} apa adanya (manual, admin)
+#   infra-deploy --rev <sha40> <stack> [...]     sinkron {{ infra_root }} ke origin/main == <sha40> (fast-forward), lalu deploy
+#                                                stack yang diminta (dipakai GitHub Actions lewat infra-deploy-ssh)
+# Hanya stack di allowlist {{ deploy_allowlist_path }} (dirender dari deploy/stacks.txt di repo). Per stack:
+# `docker compose pull` + `up -d --remove-orphans` DI DIREKTORI STACK (tanpa -f, agar COMPOSE_FILE di .env dihormati —
+# website client memuat override contact/turnstile/umami dari situ), lalu tunggu semua container ber-healthcheck healthy.
+# Tidak ada rollback otomatis: rollback = revert PR (deploy jalan lagi dengan commit revert).
+# Sinkron git ditolak bila: checkout bukan branch main, ada perubahan tracked, <sha40> tidak ada di origin/main,
+# bukan fast-forward, atau diff mengubah submodule (addons Odoo di-bind-mount live → manual).
 set -euo pipefail
 umask 077
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root   # git fetch memakai /root/.ssh/config (Host github-infra, deploy key repo infra)
 
 readonly BASE="{{ infra_root }}"
+readonly ALLOWLIST="{{ deploy_allowlist_path }}"
+readonly HEALTH_TIMEOUT=180
 # 1-3 segmen huruf kecil/angka/'-', segmen diawali alfanumerik -> tidak ada '..', '/' di awal, spasi, dll.
 readonly STACK_RE='^[a-z0-9][a-z0-9-]{0,62}(/[a-z0-9][a-z0-9-]{0,62}){0,2}$'
+readonly REV_RE='^[0-9a-f]{40}$'
 
-die() { echo "infra-deploy: $*" >&2; exit 64; }
+die() { echo "infra-deploy: $*" >&2; logger -t infra-deploy "user=${SUDO_USER:-unknown} FAIL: $*"; exit 64; }
+usage() { die "usage: infra-deploy <stack> | infra-deploy --rev <sha40> <stack> [<stack>...]"; }
 
-[[ $# -eq 1 ]] || die "usage: infra-deploy <stack>   (contoh: traefik, odoo/pool-a)"
-stack="$1"
-[[ "$stack" =~ $STACK_RE ]] || die "nama stack tidak valid: '$stack'"
+rev=""
+if [[ "${1:-}" == --rev ]]; then
+  [[ $# -ge 3 ]] || usage
+  rev="$2"; shift 2
+  [[ "$rev" =~ $REV_RE ]] || die "rev tidak valid (harus sha 40 hex)"
+else
+  [[ $# -eq 1 ]] || usage
+fi
+[[ $# -le 10 ]] || die "maksimal 10 stack per deploy"
+[[ -f "$ALLOWLIST" ]] || die "allowlist $ALLOWLIST tidak ada"
 
-dir="$(realpath -e -- "$BASE/$stack" 2>/dev/null)" || die "stack tidak ada: $stack"
-[[ "$dir" == "$BASE/$stack" ]] || die "path stack melewati symlink, ditolak"
-
-compose=""
-for f in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
-  if [[ -f "$dir/$f" ]]; then compose="$dir/$f"; break; fi
+stacks=()
+for stack in "$@"; do
+  [[ "$stack" =~ $STACK_RE ]] || die "nama stack tidak valid: '$stack'"
+  grep -v '^[[:space:]]*\(#\|$\)' "$ALLOWLIST" | grep -qxF -- "$stack" || die "stack tidak di allowlist: $stack"
+  stacks+=("$stack")
 done
-[[ -n "$compose" ]] || die "tidak ada file compose di $dir"
 
-# File compose harus milik root dan tidak writable group/other.
-[[ "$(stat -c '%u' -- "$compose")" == "0" ]] || die "$compose bukan milik root"
-perm="$(stat -c '%a' -- "$compose")"
-(( (8#$perm & 8#022) == 0 )) || die "$compose writable oleh group/other ($perm)"
+exec 9>/run/infra-deploy.lock
+flock -w 600 9 || die "deploy lain masih berjalan (lock)"
 
-logger -t infra-deploy "stack=$stack user=${SUDO_USER:-unknown} start"
-docker compose --project-directory "$dir" -f "$compose" pull
-docker compose --project-directory "$dir" -f "$compose" up -d --remove-orphans
-logger -t infra-deploy "stack=$stack user=${SUDO_USER:-unknown} done"
+if [[ -n "$rev" ]]; then
+  git=(git -C "$BASE")
+  [[ "$("${git[@]}" symbolic-ref --short HEAD 2>/dev/null)" == main ]] || die "$BASE bukan di branch main"
+  "${git[@]}" diff --quiet HEAD -- || die "$BASE punya perubahan tracked yang belum di-commit"
+  "${git[@]}" fetch --quiet origin main
+  "${git[@]}" cat-file -e "${rev}^{commit}" 2>/dev/null || die "rev $rev tidak ada di origin"
+  "${git[@]}" merge-base --is-ancestor "$rev" origin/main || die "rev $rev bukan bagian dari origin/main"
+  head="$("${git[@]}" rev-parse HEAD)"
+  if "${git[@]}" merge-base --is-ancestor "$rev" "$head"; then
+    # Checkout sudah memuat rev (mis. deploy merge berikutnya selesai lebih dulu) → deploy pada HEAD yang lebih baru.
+    logger -t infra-deploy "user=${SUDO_USER:-unknown} rev $rev sudah termuat di HEAD $head"
+  else
+    "${git[@]}" merge-base --is-ancestor "$head" "$rev" || die "HEAD $head bukan leluhur $rev (bukan fast-forward)"
+    if "${git[@]}" diff --raw "$head" "$rev" | awk '$1 ~ /160000/ || $2 ~ /160000/ {f=1} END {exit !f}'; then
+      die "diff $head..$rev mengubah submodule — deploy manual (addons Odoo live)"
+    fi
+    # umask 022 seperti checkout manual: file config di-bind-mount ke container non-root harus tetap terbaca.
+    ( umask 022 && "${git[@]}" merge --quiet --ff-only "$rev" )
+    logger -t infra-deploy "user=${SUDO_USER:-unknown} sync $head -> $rev"
+  fi
+fi
+
+for stack in "${stacks[@]}"; do
+  dir="$(realpath -e -- "$BASE/$stack" 2>/dev/null)" || die "stack tidak ada: $stack"
+  [[ "$dir" == "$BASE/$stack" ]] || die "path stack melewati symlink, ditolak"
+  compose=""
+  for f in compose.yaml compose.yml docker-compose.yaml docker-compose.yml; do
+    if [[ -f "$dir/$f" ]]; then compose="$dir/$f"; break; fi
+  done
+  [[ -n "$compose" ]] || die "tidak ada file compose di $dir"
+  # File compose harus milik root dan tidak writable group/other.
+  [[ "$(stat -c '%u' -- "$compose")" == "0" ]] || die "$compose bukan milik root"
+  perm="$(stat -c '%a' -- "$compose")"
+  (( (8#$perm & 8#022) == 0 )) || die "$compose writable oleh group/other ($perm)"
+
+  logger -t infra-deploy "stack=$stack user=${SUDO_USER:-unknown} rev=${rev:-checkout} start"
+  # cwd = direktori stack: compose membaca .env di sana (termasuk COMPOSE_FILE relatif).
+  ( cd "$dir" && docker compose pull --quiet && docker compose up -d --remove-orphans )
+
+  project="$(cd "$dir" && docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')"
+  deadline=$((SECONDS + HEALTH_TIMEOUT))
+  while :; do
+    pending="$(docker ps -a --filter "label=com.docker.compose.project=$project" \
+      --format '{{ '{{' }}.Names{{ '}}' }} {{ '{{' }}.Status{{ '}}' }}' \
+      | grep -E '\((health: starting|unhealthy)\)|^[^ ]+ (Created|Restarting|Exited \([1-9])' || true)"
+    [[ -z "$pending" ]] && break
+    (( SECONDS < deadline )) || die "stack $stack tidak healthy dalam ${HEALTH_TIMEOUT}s: ${pending//$'\n'/; }"
+    sleep 3
+  done
+  echo "infra-deploy: $stack OK"
+  logger -t infra-deploy "stack=$stack user=${SUDO_USER:-unknown} rev=${rev:-checkout} done healthy"
+done

@@ -9,7 +9,11 @@
 #   (plan 12 R0: tanpa itu postinst sysbox bisa me-restart dockerd). Role ini MENOLAK instal bila belum.
 # Rollback: ci_runner_state: absent (plan 12 §11). Paket sysbox, loop disk & image TIDAK dihapus otomatis
 #   (destruktif/perlu konfirmasi): lihat tasks/absent.yml.
-ci_runner_state: present # present | absent
+# 2026-11-28 (owner): runner DIBONGKAR — mati sejak 2026-10-14 (repo drms public), disk.img 31 GB dihapus untuk alert
+# disk-root. Unit/network/firewall dilepas via absent; srv-ci.mount + disk.img + /srv/ci dihapus manual; /etc/ci-runner
+# dipindah ke /root/ci-runner-retired-20261128 (PAT: owner revoke di GitHub). Menyalakan lagi: `present` lalu semua
+# --tags ci_runner_* (disk dibuat ulang, cache mulai kosong) — docs/03-operations/ci-runner.md.
+ci_runner_state: absent # present | absent
 
 # --- GitHub ---------------------------------------------------------------------------------------------------------
 # 2026-10-12 repo drms dipindah ke org BIma-Creative-Tech; nama lama → registrasi JIT HTTP 404 sejak 23:02 WIB.

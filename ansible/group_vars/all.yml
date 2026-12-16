@@ -31,6 +31,11 @@ infra_ssh_pubkey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFu/pU34AbYW3D5e9VBKh8Xz0
 admin_user: admin
 deploy_user: deploy
 deploy_wrapper_path: /usr/local/sbin/infra-deploy
+# P1b A3 (2026-12-16): forced command SSH user deploy + allowlist stack (deploy/stacks.txt) untuk GitHub Actions.
+deploy_ssh_wrapper_path: /usr/local/sbin/infra-deploy-ssh
+deploy_allowlist_path: /etc/infra-deploy/stacks
+# Kunci publik CI (private key HANYA di GitHub secret DEPLOY_SSH_KEY repo infra, environment production).
+deploy_ci_pubkey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ8HlCbMk/s4q8MQ4Sc+D6kR9hEHswzA/2p1EgPP0I6I gha-infra-deploy@BIma-Creative-Tech/infra"
 infra_root: /opt/infra
 
 # ---------------------------------------------------------------------------
@@ -63,10 +68,20 @@ sysctl_file: /etc/sysctl.d/99-infra.conf
 sysctl_settings:
   net.ipv4.ip_forward: 1
   vm.swappiness: 10
-  fs.inotify.max_user_watches: 524288
+  fs.inotify.max_user_watches: 1048576 # 2026-12-16: runtime value found live (file had 524288); kept to avoid lowering it
   net.core.somaxconn: 4096 # jangan diturunkan (discovery: default host 4096)
 swap_file: /swapfile
 swap_size_mib: 4096
+# Swapfile kedua (insiden CPU 2026-10-13: sudah dibuat live oleh Lead — mkswap, swapon, fstab; run role = tanpa perubahan).
+swap_extra_files:
+  - { path: /swapfile2, size_mib: 4096 }
+# zram (platform blueprint P1, 2026-12-16): compressed swap in RAM, higher priority than the swapfiles, so hot swap
+# stays in RAM (zstd ~3:1) and the disk swapfiles only take the overflow. 25 % RAM. Needs the zram module from
+# linux-modules-extra (not in linux-image-virtual). Rollback: zram_enabled: false + run role (stops + removes config).
+zram_enabled: true
+zram_size_expr: "ram / 4"
+zram_compression: zstd
+zram_swap_priority: 100
 
 # ---------------------------------------------------------------------------
 # Docker — repo resmi download.docker.com (ADR 0001; versi dicek di
@@ -141,8 +156,12 @@ restic_cache_dir: /var/cache/restic
 # Path file tambahan di luar /opt/infra (keputusan owner K3 2026-10-02): repo sumber /opt/src — sebagian
 # tanpa remote, dan proyekkas-private (keystore, peta pseudonim) yang TIDAK boleh ke GitHub. Exclude = nama
 # direktori di level mana pun (pola restic tanpa '/'), hasil build/dependensi yang bisa dibangun ulang.
-restic_extra_paths: ["/opt/src"]
-restic_extra_excludes: ["node_modules", ".next", ".turbo", "__pycache__", ".pytest_cache", "venv", ".venv"]
+# 2026-10-19: + /opt/9router (compose, .env berisi API_KEY_SECRET/JWT_SECRET — wajib agar API key valid setelah restore — dan
+# data/db/data.sqlite). SQLite live di-exclude; yang di-backup snapshot konsisten (lihat restic_extra_excludes).
+restic_extra_paths: ["/opt/src", "/opt/9router"]
+# /opt/9router/data/db = SQLite live 9router: di-exclude, yang di-backup snapshot konsisten data/snapshot/data.sqlite
+# (ExecStartPre /opt/9router/sqlite-snapshot.sh via drop-in restic-backup.service.d/9router-sqlite.conf — belum dikelola role).
+restic_extra_excludes: ["node_modules", ".next", ".turbo", "__pycache__", ".pytest_cache", "venv", ".venv", "/opt/9router/data/db"]
 # Jadwal systemd (OnCalendar, zona Asia/Jakarta eksplisit — ADR 0006 §Jadwal)
 restic_backup_oncalendar: "*-*-* 01:30:00 Asia/Jakarta"
 restic_prune_oncalendar: "Sun *-*-* 03:00:00 Asia/Jakarta"
@@ -155,7 +174,9 @@ restic_restore_test_oncalendar: "*-*-01 04:00:00 Asia/Jakarta"
 # Alamat di luar domain lokal mail (mis. email pribadi) baru terkirim setelah guard `defer_transports`
 # dilepas (PTR — docs/03-operations/mail.md §PTR); sampai itu tertahan di antrean Postfix.
 # ---------------------------------------------------------------------------
-infra_alert_to: am.ademaryadi@gmail.com,postmaster@bimacreative.tech
+# 2026-11-28: am.ademaryadi@gmail.com dicabut — mailbox Gmail penuh (452 4.2.2) memicu badai retry yang melewati
+# batas keluar Hostinger (±5 email/menit) dan menangguhkan seluruh gmail.com (docs/03-operations/mail.md §Antrean macet).
+infra_alert_to: postmaster@bimacreative.tech
 infra_alert_from: alerts@bimacreative.tech # mailbox dibuat mail/scripts/mailbox-add.sh (password di mail/secrets/)
 infra_alert_smtp_host: mail.bimacreative.tech
 infra_alert_smtp_port: 587 # submission, STARTTLS + AUTH wajib
@@ -205,6 +226,7 @@ infra_jobs_job_types:
     - odoo_tenant_config
     - tenant_suspend
     - tenant_resume
+    - bctone_tenant_config   # ADR 0019 — staging dulu (2026-11-01)
   prod:
     - odoo_db_provision
     - odoo_route
@@ -220,6 +242,7 @@ infra_jobs_job_types:
     - odoo_tenant_config
     - tenant_suspend
     - tenant_resume
+    - bctone_tenant_config   # ADR 0019 — prod 2026-11-02 (self-serve tetap mati: BCTONE_REGISTER_ENABLED kosong)
 
 # erajaya-loyalty staging expiry timer (docs/runbooks/erajaya-loyalty-staging.md §7) — aktif sejak 2026-10-08
 erajaya_staging_cron_state: present

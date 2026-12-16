@@ -1,0 +1,62 @@
+# Staging website Dit. LED: ditled.staging.bimacreative.tech (wildcard DNS *.staging). Same pattern as
+# web/clients/ditled (prod), with one difference: the image is built with
+# NEXT_PUBLIC_SERVER_URL=https://ditled.staging.bimacreative.tech (inlined at build), tag *-stg.
+# DB = shared Postgres cluster, DB/role `ditled_stg` (network db-ditled-stg 10.100.32.0/24) since P1b A5 (2026-12-17);
+# before that a dedicated Postgres container (data kept at /srv/ditled-stg/pg for rollback).
+# Secrets (.env, 600 root): PAYLOAD_SECRET, DATABASE_URI, EPENYIARAN_*. Data: prod mirror (sanitized) via
+# mirror-from-prod.sh. See README.md.
+name: web-ditled-stg
+
+services:
+  web:
+    # Image is pinned HERE in git (tag + digest), not in .env: a tag is not a secret, deploy = PR. Built by
+    # bctech-adm/led-website CI (image-stg job, NEXT_PUBLIC_SERVER_URL=staging). Rollback = revert the PR.
+    image: ghcr.io/bctech-adm/led-website:sha-c2a5b4e8b88e-stg@sha256:1ef47a23c8cd823a64cb07c16ea0f50a5c8fb991744d526abf51f28e938ba7bd
+    container_name: web-ditled-stg
+    restart: unless-stopped
+    user: "1001:1001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    env_file:
+      - .env
+    environment:
+      SITE_URL: https://ditled.staging.bimacreative.tech
+      NEXT_PUBLIC_SERVER_URL: https://ditled.staging.bimacreative.tech
+      UPLOAD_DIR: /data
+      NOINDEX: "1"
+      # Umami off on staging (would mix stats with prod); the Visitor statistics menu shows "not configured".
+      UMAMI_SCRIPT_URL: ""
+      UMAMI_WEBSITE_ID: ""
+      UMAMI_API_URL: ""
+    tmpfs:
+      - /tmp:uid=1001,gid=1001,mode=0700,size=64m
+      - /app/.next/cache:uid=1001,gid=1001,mode=0700,size=128m
+    volumes:
+      - type: bind
+        source: /srv/ditled-stg/data
+        target: /data
+        bind: { create_host_path: false }
+    # web-edge: Traefik + egress (e-Penyiaran API). db-ditled-stg: internal, members web + postgres only.
+    networks: [web-edge, db-ditled-stg]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+      start_interval: 2s
+    mem_limit: 384m   # 2026-12-16 X1: 768m → 384m (puncak working set 15 hari 211 MiB, 0 OOM)
+    cpus: 0.5
+    pids_limit: 256
+
+networks:
+  web-edge:
+    external: true
+    name: web-edge
+  db-ditled-stg:
+    external: true
+    name: db-ditled-stg

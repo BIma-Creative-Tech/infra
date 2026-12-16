@@ -120,7 +120,7 @@ Setelah akses pulih: hapus user `tmp-recovery` di realm master.
 ```bash
 cd /opt/infra/identity/keycloak
 ./scripts/bootstrap.sh              # sekali / idempoten: .env (KC_DB_PASSWORD dari postgres/.env)
-docker compose up -d --build        # build image teroptimasi + start
+docker compose pull && docker compose up -d   # image GHCR (tag+digest di compose) + start
 docker compose ps                   # keycloak: (healthy)  (start ±30–60 s; recreate plan 06 S8 2026-09-25: discovery
                                     #  tidak tersedia ±27 s, 22:06:09–36 WIB)
 docker logs --tail 50 keycloak
@@ -128,7 +128,9 @@ docker compose down                 # stop; data di Postgres
 ```
 - Rotasi password DB: ikuti `postgres.md` §Rotasi → `./scripts/bootstrap.sh` (menyinkronkan `KC_DB_PASSWORD`)
   → `docker compose up -d`.
-- Upgrade: ubah tag+digest di `Containerfile` → `docker compose up -d --build`; baca upgrading guide dulu.
+- Upgrade (sejak 2026-12-16, P1b A2): baca upgrading guide dulu → PR ubah tag+digest di `Containerfile` → CI
+  `keycloak-image.yml` (Trivy) push `ghcr.io/bima-creative-tech/keycloak:<versi>-<12 sha>` → PR ganti `image:` (tag+digest) di
+  `docker-compose.yml` → backup DB keycloak → `docker compose pull && docker compose up -d`. Tidak ada build di VPS.
 
 ## Client Odoo per tenant (plan 04, ADR 0008)
 

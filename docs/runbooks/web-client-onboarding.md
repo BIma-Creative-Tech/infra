@@ -13,7 +13,7 @@
 | Item | Sumber (git) | Hasil render |
 |---|---|---|
 | Stack compose | `templates/web-client/docker-compose.yml` (+ `docker-compose.contact.yml`, `.gitignore`, `.env.example`) | prod `web/clients/<slug>/`, staging `staging/web-clients/<slug>/` |
-| `.env` (tanpa secret, 600 root) | dibuat skrip: `COMPOSE_PROJECT_NAME`, `COMPOSE_FILE`, `WEB_CONTAINER`, `WEB_IMAGE`, `SITE_URL`, `CONTACT_ENABLED` (+ `SMTP_*`) | `<dir>/.env` — **tidak** di git |
+| `.env` (tanpa secret, 600 root) | dibuat skrip: `COMPOSE_PROJECT_NAME`, `COMPOSE_FILE`, `WEB_CONTAINER`, `SITE_URL`, `CONTACT_ENABLED` (+ `SMTP_*`) | `<dir>/.env` — **tidak** di git |
 | Password SMTP (opsional) | — | `<dir>/secrets/smtp_password.secret` (1001:1001, 0400) — **tidak** di git |
 | Router Traefik | `templates/traefik-web-client.yml` | `traefik/dynamic/clients/web-<slug>-<env>.yml` |
 
@@ -32,8 +32,8 @@ Sertifikat `le-http` per hostname (tanpa wildcard). CSP dikirim aplikasi (nonce)
 Mengikuti pola stack/route yang sudah ada (router tenant Odoo `dynamic/clients/<slug>-<env>.yml` dan stack
 `staging/drms-proyekkas/` di-commit): **commit** `docker-compose*.yml` + `.gitignore` hasil render dan file router
 `dynamic/clients/web-<slug>-<env>.yml` setelah provision prod/staging yang permanen. **Jangan commit** `.env` (di-ignore
-root `.gitignore`) dan `secrets/` (di-ignore `.gitignore` stack). Karena `.env` tidak di git, tag image yang sedang
-berjalan dicatat di pesan commit / `provision_job` control plane (`docker inspect -f '{{.Config.Image}}' web-<slug>-<env>`).
+root `.gitignore`) dan `secrets/` (di-ignore `.gitignore` stack). Image yang berjalan (tag + digest) dirender ke
+`docker-compose.yml` sejak 2026-12-16, jadi tercatat di git bersama render.
 Deploy uji/sementara: jangan commit; `--remove` lalu hapus direktori render.
 
 ## 1. Prasyarat
@@ -127,17 +127,21 @@ docker stats --no-stream web-<slug>-<env>
 
 ## 4. Upgrade tag image
 
+Cara cepat tanpa menyentuh `.env`: PR yang mengganti baris `image:` (tag + digest) di `<dir>/docker-compose.yml` → merge →
+`docker compose pull && docker compose up -d` di direktori stack. Atau render ulang:
+
 ```
 sudo /opt/infra/scripts/provision-web-client.sh <slug> <env> --host <fqdn> --image ghcr.io/bctech-adm/web-<slug>:<tag-baru> [--www] [--contact …]
 ```
 Opsi lain **harus sama** dengan provision sebelumnya (skrip merender ulang dari argumen; `--www`/`--contact` yang
-terlewat akan dilepas). Hanya `.env` yang berubah → `compose up -d` me-recreate container; route identik → tanpa HUP.
+terlewat akan dilepas). Hanya baris image di `docker-compose.yml` yang berubah → `compose up -d` me-recreate container;
+route identik → tanpa HUP. Commit render baru.
 Ada jeda singkat (stop → start container, ±beberapa detik 502) — satu replika, tanpa rolling update.
 
 ## 5. Rollback
 
-- **Image bermasalah:** jalankan ulang §4 dengan tag lama (tag lama tetap di GHCR). Tag lama: riwayat commit / provision_job,
-  atau `docker image ls ghcr.io/bctech-adm/web-<slug>`.
+- **Image bermasalah:** revert commit/PR image → `docker compose pull && docker compose up -d` (tag lama tetap di GHCR),
+  atau jalankan ulang §4 dengan tag lama. Tag lama: riwayat git `<dir>/docker-compose.yml`.
 - **Lepas website:** `sudo /opt/infra/scripts/provision-web-client.sh <slug> <env> --remove` → hapus route + HUP Traefik
   (host → 404), `docker compose down` (**tanpa** `-v`), direktori render dipertahankan dengan penanda `.removed`.
   Run ulang `--remove` → `changed=no`. Provision lagi dengan argumen semula menghapus `.removed` dan menghidupkan kembali.

@@ -91,6 +91,7 @@ Network tidak berubah oleh plan 05 (worker hanya network DB; sejak plan 06: `db-
 
 | Tag image | Commit repo control-plane | Isi | Migrasi | Dipakai |
 |---|---|---|---|---|
+| `e71dc36` | `e71dc36` (PR #1) | patch CVE: `next` 16.3.8 (CVE-2026-94483), `sharp` 0.35.5, `source-map-js` 1.2.2 — hanya dependency | tidak ada baru | staging + prod 2026-10-18 18:05 WIB (**sekarang**; rollback `11be44d`, aman — tanpa migrasi). Smoke: 307 `/login` + CSP nonce, providers 200, `POST /login` Server Action lewat WAF → 200 + `x-action-redirect` (id hex 42) |
 | `6d94d2b` | `6d94d2b` (kode = tag lokal `v0.2.0` `31411f0`, yang hanya menambah CHANGELOG + versi) | jembatan + perbaikan QA J5 | 0001–0003 | staging `6845ea1`, prod `682e32b` (**sekarang**) |
 | `7b85a78` | `7b85a78` | jembatan J2/J2b | 0001–0002 | staging `84f8246` (J4, digantikan) |
 | `4fc3828` | `4fc3828` | sebelum plan 05 | 0000 | prod & staging sebelum plan 05 |
@@ -170,6 +171,11 @@ Tombol "Masuk" (`loginAction`) dan "Keluar" (`logoutAction` di `Nav`) adalah **S
 
 ## Deploy / upgrade
 
+**Sejak 2026-12-16 (P1b A2) prod + staging memakai image GHCR** dari CI repo control-plane (push ke main →
+`ghcr.io/bima-creative-tech/control-plane:sha-<12>`), di-pin di compose (tag + digest); `CONTROL_PLANE_TAG` tidak berlaku lagi.
+Deploy = PR yang mengganti baris `image:` (staging dulu) → `docker compose pull && docker compose up -d` (migrate jalan dulu)
+→ smoke di bawah. Rollback = revert PR + pull/up (migrasi hanya maju, lihat §Rollback). Langkah build lokal di bawah = cara lama.
+
 ```bash
 # 1) build tag baru dari commit main repo control-plane (context = git archive → tanpa file lokal/.env)
 cd /opt/src/control-plane && git fetch && git checkout main && git pull --ff-only
@@ -234,6 +240,9 @@ Tag sebelumnya di host: `control-plane:0.1.0-scaffold` (build T12 dari `/opt/src
   dicakup DNS wildcard `*.staging` — pre-check A = `31.97.50.221` @apollo/@athena.dns-parking.com, @1.1.1.1, @8.8.8.8, tanpa AAAA).
 - **Stack:** `/opt/infra/staging/control-plane/` · project compose `staging-control-plane` · image **sama** dengan prod
   (`control-plane:6d94d2b` sejak 2026-09-25, default `${CONTROL_PLANE_TAG:-…}`) — upgrade staging dulu, baru prod (ganti tag di kedua compose).
+  **Sejak 2026-12-16 (P1b A2) staging memakai image GHCR** dari CI repo control-plane, di-pin di compose (tag + digest,
+  `ghcr.io/bima-creative-tech/control-plane:sha-<12>@sha256:…`); `CONTROL_PLANE_TAG` tidak berlaku lagi untuk staging.
+  Deploy = PR yang mengganti baris `image:` lalu `docker compose pull && docker compose up -d`.
 - **Auth:** realm `platform-staging`, client `control-plane` (issuer `https://auth.bimacreative.tech/realms/platform-staging`).
 - **DB:** `control_plane_staging` (role sama, `CONNECTION LIMIT 10`) — lihat `postgres.md`.
 
@@ -279,7 +288,7 @@ docker compose run --rm --no-deps migrate     # migrasi ke control_plane_staging
 docker compose up -d && docker compose ps     # control-plane-staging & -worker (healthy)
 curl -sI https://cp.staging.bimacreative.tech/ | grep -i -E '^HTTP|^location'   # 307 → /login
 ```
-Rollback sama dengan prod (`CONTROL_PLANE_TAG=<tag-lama> docker compose up -d`). Monitor Uptime Kuma:
+Rollback: revert PR pin image → `docker compose pull && docker compose up -d` (migrasi drizzle hanya maju, lihat §Rollback). Monitor Uptime Kuma:
 `Control plane staging (cp.staging)` (`observability/scripts/uptime-kuma-provision.js`, idempoten).
 
 ### Verifikasi (2026-09-23)

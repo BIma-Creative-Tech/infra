@@ -1,0 +1,38 @@
+# API FitLokal fitlokal-api.bimacreative.tech → container `api-fitlokal-prod:3000` (network web-edge). Plan 21.
+# Stack: /opt/infra/web/clients/fitlokal. Pasang: salin ke /opt/infra/traefik/dynamic/clients/, lalu
+# `docker exec traefik kill -HUP 1` (H7; JANGAN `docker kill`).
+# DNS pre-check (ADR 0002 #5) WAJIB sebelum dipasang: dig +short A fitlokal-api.bimacreative.tech @1.1.1.1 & @8.8.8.8
+# = 31.97.50.221, dan AAAA kosong. Urutan middleware = konvensi router lain: crowdsec → security-headers → ratelimit-*.
+http:
+  routers:
+    # Register/login: batas ketat terhadap brute-force dan pembuatan akun massal.
+    api-fitlokal-prod-auth:
+      entryPoints: [websecure]
+      rule: "Host(`fitlokal-api.bimacreative.tech`) && Method(`POST`) && PathPrefix(`/v1/auth/`)"
+      priority: 100
+      middlewares: [crowdsec, security-headers, api-fitlokal-prod-ratelimit-auth]
+      service: api-fitlokal-prod
+      tls:
+        certResolver: le-http
+    api-fitlokal-prod:
+      entryPoints: [websecure]
+      rule: "Host(`fitlokal-api.bimacreative.tech`)"
+      priority: 1
+      middlewares: [crowdsec, security-headers, ratelimit-default]
+      service: api-fitlokal-prod
+      tls:
+        certResolver: le-http
+
+  middlewares:
+    # 10 req/menit per IP sumber, burst 10 (lebih longgar dari form ditled: pengguna di balik NAT seluler bisa berbagi IP).
+    api-fitlokal-prod-ratelimit-auth:
+      rateLimit:
+        average: 10
+        period: 1m
+        burst: 10
+
+  services:
+    api-fitlokal-prod:
+      loadBalancer:
+        servers:
+          - url: "http://api-fitlokal-prod:3000"

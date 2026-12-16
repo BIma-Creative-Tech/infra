@@ -2,6 +2,13 @@
 .env
 .env.*
 !.env.example
+# Ad-hoc host backups made before live edits (keep out of git; archive off the tree).
+*.bak-*
+*.broken-*
+web/clients/*-predeploy-*.tgz
+web/clients/*-traefik-live-*.yml
+# Routes rendered for throwaway e2e tenants (scripts/render-client-route.sh).
+traefik/dynamic/clients/e2e-*-staging.yml
 **/acme.json
 **/data/
 backups/
@@ -21,3 +28,6 @@ staging/odoo/pylib/
 # data mart (ADR 0016): paket dbt dibangun dari datamart/requirements.txt; config lokal
 datamart/pylib/
 datamart/datamart.env
+
+# Mail MCP (ADR 0020): middleware basicAuth berisi hash secret connector — dibuat mail-mcp/scripts/bootstrap.sh
+traefik/dynamic/platform/mail-mcp-auth.yml

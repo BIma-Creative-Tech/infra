@@ -1,0 +1,112 @@
+# Override untuk VPS bersama (Hostinger) yang sudah punya Traefik di 80/443. Nama `docker-compose.override.yml`
+# (dulu docker-compose.vps.yml, P1b A4 2026-12-16) → dimuat otomatis oleh `docker compose` tanpa -f, termasuk oleh
+# infra-deploy (GitHub Actions). Tanpa override ini Caddy ikut menyala di 80/443 dan bentrok dengan Traefik.
+#   docker compose up -d
+# Caddy tidak dijalankan; Traefik meneruskan domain ke container lewat network `web-edge`
+# (rute: infra/traefik/pacetara.yml → /opt/infra/traefik/dynamic/clients/).
+# Di VPS khusus nanti, cukup jalankan docker-compose.yml saja (Caddy aktif lagi).
+
+x-limits: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+# P1b A1 (2026-12-16): CPU-limit juga untuk postgres/redis/s3/backup; image pihak ketiga dipin tag@digest.
+# P1b A4 (2026-12-16): image aplikasi dipin DI SINI (tag <sha12> dari CI repo pacetara + digest), bukan :latest/IMAGE_TAG
+# di .env. Deployer auto-pull (docker.sock) dihapus. Rilis = PR yang mengganti tag+digest ketujuh baris image di bawah
+# (satu commit pacetara untuk semua) → merge → GitHub Actions deploy (infra-deploy). Rollback = revert PR (migrasi
+# database hanya maju dan aditif, image lama tetap jalan).
+services:
+  caddy:
+    profiles: ["caddy"]   # nonaktif di VPS bersama
+
+  api:
+    image: ghcr.io/bctech-adm/pacetara-backend:016206877400@sha256:42ee6ce7a60ffe4ec123a8f79e3329fe767d36afee2fd1304a11e408f9cb964a
+    container_name: pacetara-api
+    <<: *logging
+    networks: [internal, edge, web-edge]
+    # Mesin verifikasi KTP (OCR + model wajah) memakai ±360 MB di atas API (±150 MB); 512m membuat container
+    # mati kehabisan memori di tengah verifikasi (KEPUTUSAN #316).
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    cap_drop: [ALL]
+
+  admin:
+    image: ghcr.io/bctech-adm/pacetara-admin:016206877400@sha256:4e62ea0723499bdba1687fe3ed58f7831f182bcf44332f19ed5bed7888d77e67
+    container_name: pacetara-admin
+    <<: *logging
+    networks: [internal, web-edge]
+    mem_limit: 64m
+    cpus: 0.25
+
+  web:
+    image: ghcr.io/bctech-adm/pacetara-web:016206877400@sha256:4d06f54316b484a2e4a76918026eda0e50f48964676d6a53b3ec3a805f643018
+    container_name: pacetara-web
+    <<: *logging
+    networks: [internal, web-edge]
+    mem_limit: 32m
+    cpus: 0.25
+
+  worker:
+    image: ghcr.io/bctech-adm/pacetara-backend:016206877400@sha256:42ee6ce7a60ffe4ec123a8f79e3329fe767d36afee2fd1304a11e408f9cb964a
+    container_name: pacetara-worker
+    <<: *logging
+    mem_limit: 512m
+    cpus: 0.5
+    cap_drop: [ALL]
+
+  migrate:
+    image: ghcr.io/bctech-adm/pacetara-backend:016206877400@sha256:42ee6ce7a60ffe4ec123a8f79e3329fe767d36afee2fd1304a11e408f9cb964a
+    container_name: pacetara-migrate
+    <<: *logging
+
+  wa-otp:
+    image: ghcr.io/bctech-adm/pacetara-wa-otp:016206877400@sha256:a11e433f82d283c0e5508cec08d04ba1eb470de95500ff408643234643a5c1da
+    container_name: pacetara-wa-otp
+    <<: *logging
+    mem_limit: 384m
+    cpus: 0.5
+
+  postgres:
+    container_name: pacetara-postgres
+    <<: *logging
+    mem_limit: 512m   # 2026-12-16 X1: 1g → 512m (puncak working set 15 hari 54 MiB; shared_buffers bawaan 128 MB)
+    cpus: 1.0
+
+  redis:
+    container_name: pacetara-redis
+    <<: *logging
+    mem_limit: 256m
+    cpus: 0.25
+
+  s3:
+    container_name: pacetara-s3
+    <<: *logging
+    mem_limit: 512m
+    cpus: 0.5
+
+  tiles:
+    container_name: pacetara-tiles
+    <<: *logging
+    networks: [internal, web-edge]
+    mem_limit: 768m
+    cpus: 1.0
+
+  tiles-build:
+    container_name: pacetara-tiles-build
+    <<: *logging
+    mem_limit: 3g
+    cpus: 1.0
+
+  backup:
+    image: ghcr.io/bctech-adm/pacetara-backup:016206877400@sha256:ed86fc0d98e172b272a8bf830a5f3caa630a09abbe16a9d59cd562c81b6c2d6d
+    container_name: pacetara-backup
+    <<: *logging
+    mem_limit: 256m
+    cpus: 0.5
+
+networks:
+  web-edge:
+    external: true
+    name: web-edge

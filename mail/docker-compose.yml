@@ -93,6 +93,10 @@ services:
       # mengubah egress/gateway mailserver (tetap `mail`).
       webmail-mail:
         ipv4_address: 10.100.16.2
+      # ADR 0020: network --internal bersama container `mail-mcp` SAJA (IMAPS 993 / SMTPS 465, SNI mail.bimacreative.tech).
+      # Dibuat mail-mcp/scripts/bootstrap.sh (external) → jalankan bootstrap itu sebelum recreate stack mail.
+      mail-mcp-mail:
+        ipv4_address: 10.100.45.2
     healthcheck:
       # dms-healthcheck (v16.0.0): semua layanan supervisord yang diaktifkan env harus RUNNING.
       test: ["CMD", "dms-healthcheck"]
@@ -144,3 +148,7 @@ networks:
       config:
         - subnet: 10.100.16.0/24
           gateway: 10.100.16.1
+  mail-mcp-mail:
+    # ADR 0020: anggota HANYA mailserver (10.100.45.2) + mail-mcp. Dibuat mail-mcp/scripts/bootstrap.sh.
+    external: true
+    name: mail-mcp-mail

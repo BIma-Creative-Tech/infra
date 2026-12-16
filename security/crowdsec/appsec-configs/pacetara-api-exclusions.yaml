@@ -1,0 +1,12 @@
+# PaceTara: lepas HANYA CRS 911100 untuk PATCH/PUT/DELETE ke pace-api /v1/ (rule CRS lain tetap aktif).
+# Sumber: repo PaceTara infra/crowdsec/pacetara-api-exclusions.yaml (KEPUTUSAN.md #103).
+name: local/pacetara-api-exclusions
+default_remediation: ban
+pre_eval:
+  - filter: >-
+      IsInBand &&
+      req.Host == "pace-api.bimacreative.tech" &&
+      req.URL.Path startsWith "/v1/" &&
+      req.Method in ["PATCH", "PUT", "DELETE"]
+    apply:
+      - RemoveInBandRuleByID(911100)

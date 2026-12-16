@@ -1,8 +1,9 @@
 # Template stack website Next.js client (plan 03 W2). JANGAN edit hasil render secara manual — render ulang:
 #   /opt/infra/scripts/provision-web-client.sh <slug> <prod|staging> --host <fqdn> --image <ref> [--www] [--contact]
 # Hasil render: /opt/infra/web/clients/<slug>/ (prod) · /opt/infra/staging/web-clients/<slug>/ (staging).
-# Nilai per client ada di `.env` (dibuat skrip, 600 root, TIDAK di git): COMPOSE_PROJECT_NAME, WEB_CONTAINER,
-# WEB_IMAGE, SITE_URL, CONTACT_ENABLED (+ SMTP_* bila --contact). Runbook: docs/runbooks/web-client-onboarding.md.
+# Image (tag + digest) dirender skrip ke file ini (placeholder __WEB_IMAGE__) → ada di git: deploy = PR/render ulang, rollback = revert.
+# Nilai lain per client ada di `.env` (dibuat skrip, 600 root, TIDAK di git): COMPOSE_PROJECT_NAME, WEB_CONTAINER,
+# SITE_URL, CONTACT_ENABLED (+ SMTP_* bila --contact). Runbook: docs/runbooks/web-client-onboarding.md.
 #
 # Kontrak image (repo web-starter / web-<slug>): port 3000, GET /api/health → 200, uid 1001:1001, rootfs
 # read-only (tulis hanya /tmp dan /app/.next/cache), env SITE_URL wajib, CONTACT_ENABLED (default false).
@@ -28,7 +29,7 @@ services:
   web:
     <<: *hardening
     # Tag/digest di-pin (skrip menolak `latest` dan referensi tanpa tag/digest — CLAUDE.md §0.12).
-    image: ${WEB_IMAGE:?WEB_IMAGE wajib (tag pin atau digest)}
+    image: ghcr.io/bima-creative-tech/bct-website:sha-4513dbeee39d@sha256:8f45e4e3065279832afd14ef1452a6d8e7ed3281a8eb80b0adb2b209c587cbcf
     # Nama container = host backend di service Traefik (http://web-<slug>-<env>:3000).
     container_name: ${WEB_CONTAINER:?WEB_CONTAINER wajib (web-<slug>-<env>)}
     environment:

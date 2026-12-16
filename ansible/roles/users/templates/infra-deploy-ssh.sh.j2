@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+# Forced command SSH user "{{ deploy_user }}" (authorized_keys command="…", P1b A3 2026-12-16). Berjalan sebagai deploy.
+# Satu-satunya perintah yang diterima lewat SSH:
+#   deploy <sha40> <stack> [<stack>...]   → sudo {{ deploy_wrapper_path }} --rev <sha40> <stack>...
+# Semua validasi ulang ada di {{ deploy_wrapper_path }} (allowlist, sync git, healthcheck). Tanpa shell, tanpa argumen bebas.
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+readonly CMD_RE='^deploy [0-9a-f]{40}( [a-z0-9][a-z0-9/-]{0,190}){1,10}$'
+cmd="${SSH_ORIGINAL_COMMAND:-}"
+if [[ ! "$cmd" =~ $CMD_RE ]]; then
+  logger -t infra-deploy-ssh "ditolak dari ${SSH_CLIENT%% *}: perintah tidak valid"
+  echo "infra-deploy-ssh: hanya 'deploy <sha40> <stack>...'" >&2
+  exit 64
+fi
+read -r -a argv <<<"$cmd"
+logger -t infra-deploy-ssh "dari ${SSH_CLIENT%% *}: ${cmd}"
+exec sudo -n {{ deploy_wrapper_path }} --rev "${argv[1]}" "${argv[@]:2}"

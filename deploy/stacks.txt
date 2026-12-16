@@ -1,0 +1,17 @@
+# Stack yang boleh di-deploy otomatis oleh GitHub Actions (.github/workflows/deploy.yml) lewat infra-deploy (P1b A3).
+# Satu path per baris, relatif ke /opt/infra, harus berisi file compose dengan image di-pin tag+digest di git.
+# Dirender ke /etc/infra-deploy/stacks oleh ansible (role users, tag deploy_path) — ubah di sini lewat PR, lalu jalankan
+# `ansible-playbook site.yml --tags deploy_path`.
+# Sengaja TIDAK di sini (deploy manual): odoo/* (submodule addons, -u modul), identity/keycloak (SSO), mail, traefik,
+# postgres, observability, drms-proyekkas (image via .env).
+web/clients/bct
+web/clients/expomedia
+web/clients/fitlokal
+web/clients/ditled
+web/clients/ditled-stg
+web/control-plane
+staging/web-clients/bct
+staging/web-clients/expomedia
+staging/web-clients/starter
+staging/control-plane
+web/clients/pacetara

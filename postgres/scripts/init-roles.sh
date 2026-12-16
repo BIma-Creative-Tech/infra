@@ -30,6 +30,12 @@ APPS=(
   # default node-postgres (max 10). Σ CONNECTION LIMIT 196 → 206 > 197 slot pakai (overcommit plafon, bukan reservasi;
   # NYATA 28 koneksi saat penambahan) — max_connections dinaikkan pada recreate Postgres terjadwal berikutnya (runbook §Risiko).
   "erajaya_loyalty_stg:erajaya_loyalty_stg:PG_ERAJAYA_LOYALTY_STG_PASSWORD:10"
+  # Dit. LED (Payload CMS 3; web/clients/ditled/README.md). Pola erajaya: satu role = OWNER DB, prodMigrations Payload
+  # berjalan di container app saat start. Limit 10 = pool default node-postgres. Hosting SEMENTARA sampai VPS Komdigi.
+  "ditled:ditled:PG_DITLED_PASSWORD:10"
+  # Dit. LED STAGING (P1b A5, 2026-12-17): sebelumnya container Postgres sendiri (web-ditled-stg-db). Pola sama dengan
+  # prod; nama `_stg` di luar regex pg_hba pool Odoo staging. Limit 10 (pemakaian nyata cluster ±31/200).
+  "ditled_stg:ditled_stg:PG_DITLED_STG_PASSWORD:10"
 )
 
 get_var() { grep -E "^$1=" "$ENV_FILE" | head -n1 | cut -d= -f2-; }
@@ -79,8 +85,8 @@ unset pw
 # DB tenant dibatasi pg_hba (regex nama DB per pool) + kepemilikan (list_dbs hanya DB milik role).
 # role:VAR_PASSWORD:connection_limit  — limit = ESTIMASI (db_maxconn × proses pool), revisi T07/T19.
 ODOO_ROLES=(
-  "odoo_pool_a:PG_ODOO_POOL_A_PASSWORD:48"
-  "odoo_staging:PG_ODOO_STAGING_PASSWORD:24"
+  "odoo_pool_a:PG_ODOO_POOL_A_PASSWORD:56"
+  "odoo_staging:PG_ODOO_STAGING_PASSWORD:36"
 )
 for r in "${ODOO_ROLES[@]}"; do
   IFS=: read -r role var limit <<<"$r"

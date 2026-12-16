@@ -1,0 +1,282 @@
+# Seluruh stack PaceTara. Pindah VPS: salin berkas ini + .env, pulihkan cadangan, arahkan DNS.
+# Hanya Caddy yang mem-publish port. Database, Redis, S3, dan wa-otp tidak terbuka ke internet.
+
+name: pacetara
+
+x-backend: &backend
+  image: ${REGISTRY:-ghcr.io/bctech-adm}/pacetara-backend:${IMAGE_TAG:-latest}
+  build: ./backend
+  restart: unless-stopped
+  # Semua variabel .env (termasuk GARMIN_*, STRAVA_*, API_PUBLIC_URL untuk impor modul 2.3, GOOGLE_PLAY_* dan PLAY_*
+  # untuk langganan modul 2.5) diteruskan ke api/worker.
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    WA_OTP_URL: http://wa-otp:4000
+    S3_ENDPOINT: http://s3:8333
+  # edge: API/worker butuh keluar ke Google, FCM, Midtrans, dll. Tidak ada port yang dipublish.
+  networks: [internal, edge]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: [/tmp]
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      WEB_DOMAIN: ${WEB_DOMAIN:-pace.bimacreative.tech}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [internal, edge]
+    security_opt: ["no-new-privileges:true"]
+
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: ["node", "dist/scripts/migrate.js"]
+    networks: [internal]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    command: ["node", "dist/src/main.js"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      s3-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+
+  worker:
+    <<: *backend
+    command: ["node", "dist/src/worker.js"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  wa-otp:
+    image: ${REGISTRY:-ghcr.io/bctech-adm}/pacetara-wa-otp:${IMAGE_TAG:-latest}
+    build: ./wa-otp
+    restart: unless-stopped
+    environment:
+      WA_OTP_SHARED_SECRET: ${WA_OTP_SHARED_SECRET}
+      WA_PROVIDER: ${WA_PROVIDER:-baileys}
+      WA_PAIRING_NUMBER: ${WA_PAIRING_NUMBER:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - baileys_session:/data/session
+    networks: [internal, edge]   # edge: butuh keluar ke server WhatsApp; tidak ada port yang dipublish
+    security_opt: ["no-new-privileges:true"]
+
+  admin:
+    image: ${REGISTRY:-ghcr.io/bctech-adm}/pacetara-admin:${IMAGE_TAG:-latest}
+    build: ./admin
+    restart: unless-stopped
+    environment:
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-https://${API_DOMAIN}}
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+
+  # Situs publik: beranda, kebijakan privasi (pace.bimacreative.tech).
+  web:
+    image: ${REGISTRY:-ghcr.io/bctech-adm}/pacetara-web:${IMAGE_TAG:-latest}
+    build: ./web
+    restart: unless-stopped
+    read_only: true
+    environment:
+      # app-ads.txt AdMob (modul 2.7); kosong = /app-ads.txt 404.
+      ADMOB_PUBLISHER_ID: ${ADMOB_PUBLISHER_ID:-}
+      # App Links Android (tautan undangan /j/KODE langsung membuka aplikasi); kosong = assetlinks.json 404.
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
+    tmpfs: [/tmp]
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+
+  postgres:
+    image: postgis/postgis:16-3.5-alpine@sha256:47e961a569fd52ff31f0fe205ed91eeab17d9f5fff6722e6d7ea6b588748b293
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+
+  # Valkey (BSD-3, fork Redis di Linux Foundation): Redis 7.4+ tidak lagi berlisensi open source (KEPUTUSAN #314).
+  # Nama layanan tetap "redis" agar REDIS_URL dan protokol tidak berubah. Nama berkas data berbeda dari Redis
+  # (valkey.rdb, valkeyaof) supaya Valkey mulai bersih dan tidak gagal membaca format RDB Redis 7.4.
+  redis:
+    image: valkey/valkey:8.1.11-alpine@sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a
+    restart: unless-stopped
+    command: ["valkey-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes", "--maxmemory-policy", "noeviction",
+              "--dbfilename", "valkey.rdb", "--appenddirname", "valkeyaof"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+
+  # Penyimpanan objek kompatibel S3 (pengganti MinIO; lihat docs/KEPUTUSAN.md).
+  # Konsol admin dan port S3 tidak dipublish; akses berkas lewat URL bertanda tangan dari API.
+  s3:
+    image: chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0
+    restart: unless-stopped
+    # Non-root: uid/gid 1000 = user `seaweed` milik image (pemilik /data dan /etc/seaweedfs). Layanan backup
+    # memakai uid yang sama agar bisa membaca berkas 600 (KEPUTUSAN #324).
+    user: "1000:1000"
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        umask 077
+        mkdir -p /etc/seaweedfs
+        printf '{"identities":[{"name":"pacetara","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /etc/seaweedfs/s3.json
+        exec weed server -dir=/data -ip=s3 -ip.bind=0.0.0.0 -master.volumeSizeLimitMB=1024 -volume.max=0 -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - s3data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+
+  s3-init:
+    image: chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0
+    restart: "no"
+    user: "1000:1000"
+    depends_on:
+      s3: { condition: service_healthy }
+    environment:
+      S3_BUCKET: ${S3_BUCKET}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for i in 1 2 3 4 5 6 7 8 9 10; do
+          echo "s3.bucket.list" | weed shell -master=s3:9333 2>/dev/null | grep -qw "$$S3_BUCKET" && exit 0
+          echo "s3.bucket.create -name $$S3_BUCKET" | weed shell -master=s3:9333 && exit 0
+          sleep 3
+        done
+        exit 1
+    networks: [internal]
+
+  # Tile peta sendiri (KEPUTUSAN #315): data OpenStreetMap Indonesia (skema OpenMapTiles) dirender jadi PNG oleh
+  # tileserver-gl (BSD-2). Gratis, tanpa kunci API, dan IP/area yang dilihat pengguna tidak keluar ke pihak ketiga.
+  # Disajikan Caddy/Traefik di https://${API_DOMAIN}/tiles/. Profil "tiles": baru dinyalakan setelah data dibangun
+  # (infra/tiles/build-tiles.sh), karena tileserver berhenti jika berkas tidak ada.
+  tiles:
+    image: maptiler/tileserver-gl:v5.7.0@sha256:24d0364e1d40da0ae3fb3269f617c26e36a883ad4b7454e5c4064a8795bfc807
+    profiles: ["tiles"]
+    restart: unless-stopped
+    command: ["--file", "/data/indonesia.mbtiles", "--port", "8080"]
+    volumes:
+      - tiles:/data:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+
+  # Pembangun data tile sekali jalan: Planetiler (Apache-2.0) mengunduh ekstrak OSM Indonesia dari Geofabrik
+  # lalu menulis MBTiles. Butuh internet keluar, ~4 GB disk sementara, RAM sesuai JAVA_TOOL_OPTIONS.
+  tiles-build:
+    image: ghcr.io/onthegomap/planetiler:0.10.2@sha256:cf32202dbc001a9ab4bc11534b642b13de3798179817da8558e567a3d13dd403
+    profiles: ["tiles-build"]
+    restart: "no"
+    working_dir: /data
+    environment:
+      JAVA_TOOL_OPTIONS: ${TILES_BUILD_JAVA_OPTS:--Xmx2g}
+    command: ["--download", "--area=indonesia", "--output=/data/indonesia.new.mbtiles", "--force",
+              "--download_dir=/data/sources", "--tmpdir=/data/tmp"]
+    volumes:
+      - tiles:/data
+    networks: [internal, edge]
+    security_opt: ["no-new-privileges:true"]
+
+  backup:
+    image: ${REGISTRY:-ghcr.io/bctech-adm}/pacetara-backup:${IMAGE_TAG:-latest}
+    build: ./infra/backup
+    restart: unless-stopped
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT}
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+      BACKUP_CRON: ${BACKUP_CRON:-30 19 * * *}
+    volumes:
+      - backups:/backups
+      - s3data:/s3-data   # rw agar restore.sh bisa memulihkan berkas
+      - ./infra/backup/config:/config:ro   # rclone.conf (tidak di-commit)
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [internal, edge]
+    security_opt: ["no-new-privileges:true"]
+
+  # Hanya lokal: menangkap email OTP. Jalankan dengan --profile dev, buka http://127.0.0.1:8025
+  mailpit:
+    image: axllent/mailpit:v1.31.2@sha256:74d609a42ec279aa63c6b4622a6fa9b5408d1ad5b1d76a1c4be40a265ce0863d
+    profiles: ["dev"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+    networks: [internal, edge]
+
+networks:
+  # Tanpa akses internet keluar maupun masuk. Database dan Redis hanya di sini.
+  internal:
+    internal: true
+  edge: {}
+
+volumes:
+  pgdata:
+  redisdata:
+  s3data:
+  baileys_session:
+  caddy_data:
+  caddy_config:
+  backups:
+  tiles:
