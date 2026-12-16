@@ -41,7 +41,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
-    mem_limit: 256m
+    mem_limit: 384m   # 2026-12-16 X1: 256m → 384m (puncak 15 hari 215 MiB = 84%)
     cpus: 0.5
     pids_limit: 128
     cap_drop:
