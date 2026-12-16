@@ -131,3 +131,26 @@
   webmail 128m→192m, node-exporter 32m→48m (GOMEMLIMIT 40MiB). Ollama stays 4g (owner). Untouched by design: Odoo
   (4 workers), pacetara-api (KTP OCR), Keycloak (heap follows limit). 47 containers healthy afterwards.
 - Remaining P1b: A5 ditled-stg DB → shared cluster (needs the owner to change DATABASE_URI in the env file).
+
+## 2026-12-16/17 P1b wrap-up (#97–#105, #10)
+- #97: `pacetara_backups` volume added to restic `MEDIA_VOLUMES` (pacetara backups had never left the VPS: no
+  rclone.conf, own PostGIS is not in the cluster dump). Manual restic run OK.
+- Non-root pacetara (owner: uid-share): pacetara PR #2 (backup `USER 1000` + supercronic; s3/s3-init run as 1000 =
+  seaweed), infra #98 pins backup `69ec786642bc`, temporary DS-0002 exception removed; volumes s3data + backups
+  chowned 1000. s3 write/read/delete + manual backup.sh OK.
+- Deploy SSH: #99 retry alternates 2221/22 (HostKeyAlias), #100 logs runner IP on failure. Intermittent runner→VPS
+  connect timeouts remain (suspect CrowdSec CAPI blocklist covering some GitHub Actions ranges; unproven).
+  Recovery: re-run the job or `infra-deploy --rev <sha> <stack>` locally.
+- A4 release automation verified: pacetara CI job `release-infra` (secret `INFRA_RELEASE_TOKEN`, fine-grained,
+  resource owner BIma-Creative-Tech) opened #102, auto-merged after 6 checks, deploy OK.
+- fitlokal A2: source imported into private repo BIma-Creative-Tech/fitlokal-api (== live 0.2.0-202611071336),
+  CI → GHCR (node 22.24.0-alpine pinned, npm removed from runtime, smoke test with Postgres); infra #101 pins
+  `sha-cd10e35e0c73@sha256:22ce67ed…`, stack in the deploy allowlist; auto-deploy OK.
+- SSH keys (#103): admin keeps only `infra_ssh_pubkey`; `--tags users` is now safe to run.
+- A5 (#104, #105): ditled-stg uses the shared cluster (role/DB `ditled_stg`, network db-ditled-stg 10.100.32.0/24,
+  pg_hba); dedicated DB container removed. 80 tables / 45720 rows identical after restore. Note: pg_hba.conf is a
+  single-file bind mount → git checkout writes a new inode the container does not see; write in place, then reload.
+- Old PRs: #11 closed (superseded), #10 merged (`.gitmodules` → GitHub URLs, pins unchanged).
+- X4 done in #90/#98 (postgis, valkey, seaweedfs, tileserver pinned by digest).
+- Remaining: X8/Q2 pacetara PostGIS → shared cluster (needs a PostGIS-capable cluster image = cluster restart window
+  for all prod DBs); X6 root in ollama/9router (optional; crowdsec + mailserver need root).
