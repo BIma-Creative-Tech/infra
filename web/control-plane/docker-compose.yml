@@ -9,9 +9,10 @@
 name: web-control-plane
 
 x-hardening: &hardening
-  # Tag pin (short SHA commit main repo control-plane). Override sementara untuk rollback:
-  #   CONTROL_PLANE_TAG=<tag-lama> docker compose up -d   (lihat docs)
-  image: control-plane:${CONTROL_PLANE_TAG:-a2a69dd}   # = image live prod. 2026-11-03: 6 jenis usaha baru /daftar (jasa, bengkel, distribusi, manufaktur, kecantikan, lainnya; butuh dispatcher 1.5.0; migrasi 0011 aditif); /daftar DIBUKA 2026-11-03 (BCTONE_REGISTER_ENABLED=1). Rollback: 890efa9 (CHECK 0011 tetap, kompatibel)
+  # Image di-pin DI SINI di git (tag + digest), bukan di .env: tag bukan secret, deploy = PR, rollback = revert PR.
+  # Dibangun CI repo control-plane (main 9643cc8 = kode 6eb0052 + base Node 24.24.0). CONTROL_PLANE_TAG di .env tidak dipakai lagi.
+  # Riwayat: 2026-11-03 6 jenis usaha /daftar (migrasi 0011 aditif, dispatcher 1.5.0, BCTONE_REGISTER_ENABLED=1); f5399fc klien bebas tagihan.
+  image: ghcr.io/bima-creative-tech/control-plane:sha-9643cc8faa1e@sha256:043353414c0891afc9b2751a7872da8f225eec5865a4e14920920b481b462226
   env_file:
     - .env
   user: "1001:1001"
