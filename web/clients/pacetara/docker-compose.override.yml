@@ -21,7 +21,7 @@ services:
     profiles: ["caddy"]   # nonaktif di VPS bersama
 
   api:
-    image: ghcr.io/bctech-adm/pacetara-backend:8351952713c9@sha256:e5fd678c53ea09a93828f9c4b3210d3f8ae3cfce04b0342b6ff2c41a9c2edc20
+    image: ghcr.io/bctech-adm/pacetara-backend:016206877400@sha256:42ee6ce7a60ffe4ec123a8f79e3329fe767d36afee2fd1304a11e408f9cb964a
     container_name: pacetara-api
     <<: *logging
     networks: [internal, edge, web-edge]
@@ -33,7 +33,7 @@ services:
     cap_drop: [ALL]
 
   admin:
-    image: ghcr.io/bctech-adm/pacetara-admin:8351952713c9@sha256:4e62ea0723499bdba1687fe3ed58f7831f182bcf44332f19ed5bed7888d77e67
+    image: ghcr.io/bctech-adm/pacetara-admin:016206877400@sha256:4e62ea0723499bdba1687fe3ed58f7831f182bcf44332f19ed5bed7888d77e67
     container_name: pacetara-admin
     <<: *logging
     networks: [internal, web-edge]
@@ -41,7 +41,7 @@ services:
     cpus: 0.25
 
   web:
-    image: ghcr.io/bctech-adm/pacetara-web:8351952713c9@sha256:4d06f54316b484a2e4a76918026eda0e50f48964676d6a53b3ec3a805f643018
+    image: ghcr.io/bctech-adm/pacetara-web:016206877400@sha256:4d06f54316b484a2e4a76918026eda0e50f48964676d6a53b3ec3a805f643018
     container_name: pacetara-web
     <<: *logging
     networks: [internal, web-edge]
@@ -49,7 +49,7 @@ services:
     cpus: 0.25
 
   worker:
-    image: ghcr.io/bctech-adm/pacetara-backend:8351952713c9@sha256:e5fd678c53ea09a93828f9c4b3210d3f8ae3cfce04b0342b6ff2c41a9c2edc20
+    image: ghcr.io/bctech-adm/pacetara-backend:016206877400@sha256:42ee6ce7a60ffe4ec123a8f79e3329fe767d36afee2fd1304a11e408f9cb964a
     container_name: pacetara-worker
     <<: *logging
     mem_limit: 512m
@@ -57,12 +57,12 @@ services:
     cap_drop: [ALL]
 
   migrate:
-    image: ghcr.io/bctech-adm/pacetara-backend:8351952713c9@sha256:e5fd678c53ea09a93828f9c4b3210d3f8ae3cfce04b0342b6ff2c41a9c2edc20
+    image: ghcr.io/bctech-adm/pacetara-backend:016206877400@sha256:42ee6ce7a60ffe4ec123a8f79e3329fe767d36afee2fd1304a11e408f9cb964a
     container_name: pacetara-migrate
     <<: *logging
 
   wa-otp:
-    image: ghcr.io/bctech-adm/pacetara-wa-otp:8351952713c9@sha256:d4170b679a33944f6b6ad03c1c5da7e3ef65481a35ca6e7131d7ab32d4a6b351
+    image: ghcr.io/bctech-adm/pacetara-wa-otp:016206877400@sha256:a11e433f82d283c0e5508cec08d04ba1eb470de95500ff408643234643a5c1da
     container_name: pacetara-wa-otp
     <<: *logging
     mem_limit: 384m
@@ -100,7 +100,7 @@ services:
     cpus: 1.0
 
   backup:
-    image: ghcr.io/bctech-adm/pacetara-backup:69ec786642bc@sha256:ed86fc0d98e172b272a8bf830a5f3caa630a09abbe16a9d59cd562c81b6c2d6d
+    image: ghcr.io/bctech-adm/pacetara-backup:016206877400@sha256:ed86fc0d98e172b272a8bf830a5f3caa630a09abbe16a9d59cd562c81b6c2d6d
     container_name: pacetara-backup
     <<: *logging
     mem_limit: 256m
