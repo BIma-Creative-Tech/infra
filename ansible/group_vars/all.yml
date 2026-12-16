@@ -31,6 +31,11 @@ infra_ssh_pubkey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFu/pU34AbYW3D5e9VBKh8Xz0
 admin_user: admin
 deploy_user: deploy
 deploy_wrapper_path: /usr/local/sbin/infra-deploy
+# P1b A3 (2026-12-16): forced command SSH user deploy + allowlist stack (deploy/stacks.txt) untuk GitHub Actions.
+deploy_ssh_wrapper_path: /usr/local/sbin/infra-deploy-ssh
+deploy_allowlist_path: /etc/infra-deploy/stacks
+# Kunci publik CI (private key HANYA di GitHub secret DEPLOY_SSH_KEY repo infra, environment production).
+deploy_ci_pubkey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ8HlCbMk/s4q8MQ4Sc+D6kR9hEHswzA/2p1EgPP0I6I gha-infra-deploy@BIma-Creative-Tech/infra"
 infra_root: /opt/infra
 
 # ---------------------------------------------------------------------------

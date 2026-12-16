@@ -1,0 +1,86 @@
+# Deploy otomatis stack infra setelah merge ke main (platform blueprint P1b A3, 2026-12-16).
+# Alur: push main → job `plan` memetakan file berubah ke stack di deploy/stacks.txt → job `deploy` (environment
+# `production`, butuh approval reviewer) SSH ke user `deploy` yang HANYA punya forced command infra-deploy-ssh:
+#   deploy <sha40> <stack>...  → sudo infra-deploy --rev <sha40> <stack>... (sync /opt/infra fast-forward, pull, up -d,
+#   tunggu healthy). Rollback = revert PR (deploy jalan lagi). Manual: workflow_dispatch dengan daftar stack.
+# Secret (environment production): DEPLOY_SSH_KEY (private ed25519, pubkey = deploy_ci_pubkey di ansible group_vars),
+# DEPLOY_KNOWN_HOSTS (host key [31.97.50.221]:2221). Run paralel aman: infra-deploy memakai flock di server.
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      stacks:
+        description: "Stack dari deploy/stacks.txt, dipisah spasi (mis. staging/web-clients/bct)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      stacks: ${{ steps.plan.outputs.stacks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          INPUT_STACKS: ${{ inputs.stacks }}
+        run: |
+          set -euo pipefail
+          mapfile -t allow < <(grep -v '^[[:space:]]*\(#\|$\)' deploy/stacks.txt)
+          selected=()
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            read -r -a wanted <<<"$INPUT_STACKS"
+            for s in "${wanted[@]}"; do
+              printf '%s\n' "${allow[@]}" | grep -qxF -- "$s" || { echo "::error::stack '$s' tidak di deploy/stacks.txt"; exit 1; }
+              selected+=("$s")
+            done
+          else
+            if [[ "$BEFORE" =~ ^0+$ ]] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              echo "::warning::commit sebelumnya tidak tersedia; tidak ada deploy otomatis (pakai workflow_dispatch)"
+            else
+              changed="$(git diff --name-only "$BEFORE" "$GITHUB_SHA")"
+              for s in "${allow[@]}"; do
+                grep -q -- "^${s}/" <<<"$changed" && selected+=("$s")
+              done
+            fi
+          fi
+          (( ${#selected[@]} <= 10 )) || { echo "::error::lebih dari 10 stack; pecah deploy"; exit 1; }
+          echo "stacks=${selected[*]}" >>"$GITHUB_OUTPUT"
+          echo "Stack yang di-deploy: ${selected[*]:-(tidak ada)}" >>"$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: plan
+    if: needs.plan.outputs.stacks != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - name: Deploy via infra-deploy (forced command)
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          STACKS: ${{ needs.plan.outputs.stacks }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" >"$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" >"$HOME/.ssh/known_hosts"
+          ssh -p 2221 -i "$HOME/.ssh/deploy_key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
+            deploy@31.97.50.221 "deploy ${GITHUB_SHA} ${STACKS}"
+      - name: Hapus kunci
+        if: always()
+        run: rm -f "$HOME/.ssh/deploy_key"
