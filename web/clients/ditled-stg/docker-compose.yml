@@ -4,7 +4,7 @@
 #     pg_hba inode (new lines need a restart of all prod DBs) and role ditled has connlimit 10 (memory:
 #     a second container on the prod DB → 53300). Data volume: /srv/ditled-stg/pg.
 #  2. The image is built with NEXT_PUBLIC_SERVER_URL=https://ditled.staging.bimacreative.tech (inlined at build), tag *-stg.
-# Secrets (.env, 600 root): DITLED_TAG, PAYLOAD_SECRET, POSTGRES_PASSWORD, DATABASE_URI, EPENYIARAN_*.
+# Secrets (.env, 600 root): PAYLOAD_SECRET, POSTGRES_PASSWORD, DATABASE_URI, EPENYIARAN_*.
 # Created by setup-env.sh. Data: prod mirror (sanitized) via mirror-from-prod.sh. See README.md.
 name: web-ditled-stg
 
@@ -40,7 +40,9 @@ services:
     pids_limit: 128
 
   web:
-    image: web-ditled:${DITLED_TAG:?DITLED_TAG wajib (tag image -stg, lihat README)}
+    # Image is pinned HERE in git (tag + digest), not in .env: a tag is not a secret, deploy = PR. Built by
+    # bctech-adm/led-website CI (image-stg job, NEXT_PUBLIC_SERVER_URL=staging). Rollback = revert the PR.
+    image: ghcr.io/bctech-adm/led-website:sha-c2a5b4e8b88e-stg@sha256:1ef47a23c8cd823a64cb07c16ea0f50a5c8fb991744d526abf51f28e938ba7bd
     container_name: web-ditled-stg
     restart: unless-stopped
     depends_on:
