@@ -94,3 +94,39 @@
 - Checks after each step: containers healthy, pages/sitemaps 200, login/auth 200, no error logs; 48 containers healthy at the end.
 - bct-website#7 + web-starter#4: Node 24.24.0 base (`sha256:15a7b52d…`) for the red scheduled Trivy (7 HIGH busybox/openssl).
 - Open: fitlokal (source not in git; repo location to be decided by the owner).
+
+## 2026-12-16 Web-client image in git (#87)
+- Owner's client cannot run `!` → option 1: `provision-web-client.sh` renders the image (tag@digest) into the stack's
+  `docker-compose.yml` (template placeholder `__WEB_IMAGE__`), no `WEB_IMAGE` in the env file. 5 stacks re-rendered;
+  bct stg+prod moved to bct-website `sha-4513dbeee39d` (Node 24.24.0). Deploy = PR changing `image:`.
+
+## 2026-12-16 P1b A3 deploy path (#88, #91) — owner: GitHub Actions, no approval gate (merge = approval)
+- `infra-deploy` v2 (`--rev <sha40> <stack>...`): ff-sync `/opt/infra` to a main commit (clean tree, no submodule
+  changes, umask 022), compose from the stack dir (honours `COMPOSE_FILE`; v1 used `-f` and would drop website
+  overrides), waits for healthy (fixed in #91: `(health: starting)`), flock, allowlist `/etc/infra-deploy/stacks`
+  from `deploy/stacks.txt`. Forced command `infra-deploy-ssh` for both keys of user `deploy` (admin + new CI key);
+  stray pasted text line removed. Workflow `deploy.yml`, environment `production` (main only), secrets
+  `DEPLOY_SSH_KEY`/`DEPLOY_KNOWN_HOSTS`; SSH connect retry ×3 (#91). Ansible tag `deploy_path`.
+- Finding: role `users` task `authorized_keys admin` is `exclusive` with 1 key; admin has 4 → never `--tags users`.
+- Tests: forced command rejects shell/non-allowlisted/bad rev; dispatch deploy of starter; merge-triggered deploys
+  of pacetara (#90, first attempt SSH timeout → rerun OK), ditled-stg (#93), ditled + pacetara (#94).
+
+## 2026-12-16 P1b A4 pacetara (#89, #90)
+- Overlay renamed `docker-compose.override.yml` (plain compose would start Caddy on 80/443). 7 app services pinned to
+  `ghcr.io/bctech-adm/pacetara-*:8351952713c9@sha256:…` (= running content; `latest` is an index wrapping the same
+  amd64 manifests). `pacetara-deployer` (docker.sock, auto-pull `latest`) removed. Pacetara in the deploy allowlist.
+- Release automation: bctech-adm/pacetara PR #1 (CI job `release-infra` opens an auto-merge pin PR in infra;
+  KEPUTUSAN #323). Waiting for the owner's `INFRA_RELEASE_TOKEN`. infra repo: allow auto-merge + delete branch on merge ON.
+- Open: backup image non-root (pacetara repo Dockerfile).
+
+## 2026-12-16 P1b A6 AI stacks (#92)
+- `ai/9router`, `ai/ollama` compose in git; state stays in `/opt/9router` (data, env, scripts) and `/opt/ollama/models`
+  via absolute paths. No restart (dry-run + up -d = Running). Old compose files renamed `*.moved-to-infra`.
+
+## 2026-12-16 P1b X1 memory (#93–#95)
+- Source: `infra_container_memory_*` (container-metrics.timer → textfile → Prometheus, 15 days). Peak working set sum
+  9.5 GiB vs 30 GiB of limits; 0 OOM kills. Lowered: ditled-stg 768m→384m, ditled prod 1g→512m, pacetara-postgres
+  1g→512m. Raised (often at limit): grafana 384m→512m (GOMEMLIMIT 440MiB), crowdsec 384m→512m, umami 256m→384m,
+  webmail 128m→192m, node-exporter 32m→48m (GOMEMLIMIT 40MiB). Ollama stays 4g (owner). Untouched by design: Odoo
+  (4 workers), pacetara-api (KTP OCR), Keycloak (heap follows limit). 47 containers healthy afterwards.
+- Remaining P1b: A5 ditled-stg DB → shared cluster (needs the owner to change DATABASE_URI in the env file).
