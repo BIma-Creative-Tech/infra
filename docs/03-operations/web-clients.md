@@ -16,7 +16,7 @@
 | Skrip | `scripts/provision-web-client.sh`, `scripts/lib/traefik-route.sh` |
 | Stack prod | `web/clients/<slug>/` |
 | Stack staging | `staging/web-clients/<slug>/` |
-| `.env` (tanpa secret, 600 root, **tidak** di git) | `<stack>/.env` — `WEB_IMAGE`, `SITE_URL`, `CONTACT_ENABLED`, … |
+| `.env` (tanpa secret, 600 root, **tidak** di git) | `<stack>/.env` — `SITE_URL`, `CONTACT_ENABLED`, … (sejak 2026-12-16 **tanpa** `WEB_IMAGE`: image tag + digest dirender ke `docker-compose.yml`, di git) |
 | Password SMTP (opsional, tidak di git) | `<stack>/secrets/smtp_password.secret` (1001:1001, 0400) |
 | Router Traefik | `traefik/dynamic/clients/web-<slug>-<env>.yml` |
 
@@ -35,15 +35,20 @@ Cek image yang sedang berjalan: `docker inspect -f '{{.Config.Image}}' web-<slug
 
 ## Upgrade tag image
 
+**Sejak 2026-12-16 (P1b A2) image di-pin di `docker-compose.yml` render (tag + digest, di git).** Dua cara, hasil identik:
+- **PR (tanpa menyentuh `.env`):** ganti baris `image:` di `<stack>/docker-compose.yml` ke `ghcr.io/bima-creative-tech/web-<slug>:sha-<12>@sha256:…`
+  (digest: `docker buildx imagetools inspect <ref>`), merge → di stack: `docker compose pull && docker compose up -d` → smoke `/api/health`.
+- **Render ulang skrip** (juga untuk mengubah opsi lain), lalu commit render-nya:
+
 ```
 sudo /opt/infra/scripts/provision-web-client.sh <slug> <env> --host <fqdn> \
   --image ghcr.io/bima-creative-tech/web-<slug>:<tag-baru> [--www] [--contact …]
 ```
 
 - Opsi lain **harus sama** dengan provision sebelumnya (`--www`/`--contact` yang terlewat akan dilepas).
-- `latest` / tanpa tag ditolak skrip. Hanya `.env` berubah → container di-recreate (jeda singkat, satu replika); route
-  identik → tanpa HUP Traefik.
-- Catat tag baru di pesan commit infra / `provision_job` (`.env` tidak di git).
+- `latest` / tanpa tag ditolak skrip. Hanya `docker-compose.yml` (baris image) berubah → container di-recreate (jeda singkat,
+  satu replika); route identik → tanpa HUP Traefik. Commit render baru (image tercatat di git).
+- Gunakan tag + digest (`:sha-<12>@sha256:…`), bukan tag saja.
 - Verifikasi: baris `RESULT … changed=yes`, lalu `curl -sI https://<fqdn>/ | grep -iE '^(HTTP|content-security|strict-transport)'`
   dan `docker stats --no-stream web-<slug>-<env>`.
 - **Jebakan render ulang (2026-10-18):** skrip menyalin ulang `docker-compose*.yml` dari `templates/web-client/`. Override
@@ -67,7 +72,7 @@ sudo /opt/infra/scripts/provision-web-client.sh <slug> <env> --host <fqdn> \
 
 ## Rollback
 
-- **Image:** jalankan ulang perintah upgrade dengan tag lama (tag lama tetap di GHCR; untuk image lokal: `docker image ls web-starter`).
+- **Image:** revert commit/PR image → `docker compose pull && docker compose up -d` (tag lama tetap di GHCR), atau render ulang dengan tag lama.
 - **Lepas website:** `sudo /opt/infra/scripts/provision-web-client.sh <slug> <env> --remove` (hapus route + HUP, `compose down`
   tanpa `-v`, direktori dipertahankan dengan penanda `.removed`).
 - Detail: runbook §5.
