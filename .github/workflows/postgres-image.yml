@@ -70,6 +70,7 @@ jobs:
           LOCAL_TAG: ${{ steps.tags.outputs.local }}
         run: |
           docker image inspect --format '{{.Config.User}}' "$LOCAL_TAG" | grep -qx '999:999'
+          docker run --rm --entrypoint sh "$LOCAL_TAG" -c "! command -v gosu"
           docker run -d --name pg-smoke --user 999:999 -e POSTGRES_PASSWORD=smoke "$LOCAL_TAG"
           for _ in $(seq 1 60); do
             if docker exec pg-smoke pg_isready -U postgres -q && \

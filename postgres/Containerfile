@@ -8,12 +8,15 @@ FROM postgres:16.15-bookworm@sha256:0ea6700a3b4f0ae6ce746519073558aed4d88a79d8d0
 # PGDG keeps older builds of a version for a while; bump together with the CI tag when PGDG drops it.
 ARG POSTGIS_PKG_VERSION=3.7.0+dfsg-3.pgdg12+1
 
+# gosu (Go binary with stale stdlib CVEs) is only used by docker-entrypoint.sh when started as root; this image
+# always runs as 999 (compose `user: "999:999"`), so it is removed.
 # hadolint ignore=DL3008
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends \
       "postgresql-16-postgis-3=${POSTGIS_PKG_VERSION}" \
       "postgresql-16-postgis-3-scripts=${POSTGIS_PKG_VERSION}" \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -f /usr/local/bin/gosu
 
 USER 999:999
