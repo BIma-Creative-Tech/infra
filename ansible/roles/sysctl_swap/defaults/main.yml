@@ -2,3 +2,9 @@
 # Role sysctl_swap — swapfile tambahan opsional di samping swap_file utama (group_vars/all.yml).
 # Format: [{path: /swapfile2, size_mib: 4096}]. Idempoten: file yang sudah ada TIDAK dibuat ulang / di-mkswap ulang.
 swap_extra_files: []
+
+# zram swap via systemd-zram-generator (values in group_vars/all.yml). Off by default for other hosts.
+zram_enabled: false
+zram_size_expr: "ram / 4"
+zram_compression: zstd
+zram_swap_priority: 100

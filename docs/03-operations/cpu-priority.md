@@ -61,6 +61,7 @@ membawa label project sehingga tidak tersentuh.
 | user.slice | `/etc/systemd/system/user.slice.d/50-cpu-weight.conf` | `[Slice] CPUWeight=20` |
 | user.slice (live, lama) | `/etc/systemd/system.control/user.slice.d/50-CPUWeight.conf` | dibuat `systemctl set-property` saat insiden; **dibiarkan** (prioritas lebih tinggi, isi sama) |
 | Swap | `/swapfile` + `/swapfile2` (masing-masing 4 GiB, `group_vars/all.yml` `swap_file`, `swap_extra_files`) | role `sysctl_swap`; file yang sudah ada & aktif → tanpa perubahan |
+| zram | `/dev/zram0` 25 % RAM, zstd, prioritas 100 (di atas swapfile) | role `sysctl_swap` (`zram_enabled`), systemd-zram-generator + `linux-modules-extra-<kernel>` untuk tiap kernel terpasang; rollback `zram_enabled: false` + run role |
 
 Perilaku tiap run: `docker update` dipanggil **hanya** bila nilai berbeda; tiap perubahan dicatat ke journal
 (`<nama>: (<tier>) cpu-shares lama→baru`). Tidak pernah stop/kill/restart. Container yang hilang di tengah run dilewati.
