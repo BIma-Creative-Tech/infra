@@ -100,7 +100,7 @@ services:
     cpus: 1.0
 
   backup:
-    image: ghcr.io/bctech-adm/pacetara-backup:8351952713c9@sha256:6e77a6d27b6a6ffed07849993ec393540ab373aad627c3c5d2ac6bebc67c871c
+    image: ghcr.io/bctech-adm/pacetara-backup:69ec786642bc@sha256:ed86fc0d98e172b272a8bf830a5f3caa630a09abbe16a9d59cd562c81b6c2d6d
     container_name: pacetara-backup
     <<: *logging
     mem_limit: 256m
