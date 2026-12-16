@@ -52,8 +52,8 @@ services:
     container_name: node-exporter
     user: "65534:65534"
     environment:
-      # Soft limit GC runtime Go (< mem_limit 32m) — pemakaian awal ±24 MiB (74%), 2026-09-23.
-      GOMEMLIMIT: 26MiB
+      # Soft limit GC runtime Go (< mem_limit 48m). 2026-12-16 X1: puncak 15 hari 27 MiB dari 32m (85%) → 48m.
+      GOMEMLIMIT: 40MiB
     command:
       - --path.rootfs=/host
       - --web.listen-address=:9100
@@ -73,7 +73,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
-    mem_limit: 32m
+    mem_limit: 48m   # 2026-12-16 X1: 32m → 48m
     cpus: 0.1
 
   loki:
@@ -164,8 +164,8 @@ services:
       GF_NEWS_NEWS_FEED_ENABLED: "false"
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
       GF_LOG_MODE: console
-      # Soft limit GC runtime Go (< mem_limit 384m) — pemakaian awal ±203 MiB (79% dari 256m), 2026-09-23; limit dinaikkan 2026-09-25.
-      GOMEMLIMIT: 320MiB
+      # Soft limit GC runtime Go (< mem_limit 512m). 2026-12-16 X1: puncak 15 hari 371 MiB dari 384m (96%) → 512m.
+      GOMEMLIMIT: 440MiB
     volumes:
       - ./data/grafana:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
@@ -184,7 +184,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
-    mem_limit: 384m   # 2026-09-25: 256m → 384m (pemakaian 184–208 MiB = 72–81%, keputusan user)
+    mem_limit: 512m   # 2026-12-16 X1: 384m → 512m (puncak 15 hari 371 MiB = 96%); 2026-09-25: 256m → 384m
     cpus: 0.25
 
   uptime-kuma:

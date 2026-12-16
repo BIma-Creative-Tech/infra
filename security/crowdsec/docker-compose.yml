@@ -88,7 +88,7 @@ services:
       timeout: 10s
       retries: 3
       start_period: 90s
-    mem_limit: 384m      # ADR 0004
+    mem_limit: 512m      # ADR 0004; 2026-12-16 X1: 384m → 512m (puncak 15 hari 345 MiB = 90%)
     cpus: 0.5
     cap_drop:
       - ALL
