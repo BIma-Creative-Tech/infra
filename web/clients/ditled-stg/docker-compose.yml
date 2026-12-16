@@ -1,52 +1,19 @@
 # Staging website Dit. LED: ditled.staging.bimacreative.tech (wildcard DNS *.staging). Same pattern as
-# web/clients/ditled (prod), with two differences:
-#  1. DB = its OWN Postgres container (service db), NOT the shared cluster. The shared cluster has a stale
-#     pg_hba inode (new lines need a restart of all prod DBs) and role ditled has connlimit 10 (memory:
-#     a second container on the prod DB → 53300). Data volume: /srv/ditled-stg/pg.
-#  2. The image is built with NEXT_PUBLIC_SERVER_URL=https://ditled.staging.bimacreative.tech (inlined at build), tag *-stg.
-# Secrets (.env, 600 root): PAYLOAD_SECRET, POSTGRES_PASSWORD, DATABASE_URI, EPENYIARAN_*.
-# Created by setup-env.sh. Data: prod mirror (sanitized) via mirror-from-prod.sh. See README.md.
+# web/clients/ditled (prod), with one difference: the image is built with
+# NEXT_PUBLIC_SERVER_URL=https://ditled.staging.bimacreative.tech (inlined at build), tag *-stg.
+# DB = shared Postgres cluster, DB/role `ditled_stg` (network db-ditled-stg 10.100.32.0/24) since P1b A5 (2026-12-17);
+# before that a dedicated Postgres container (data kept at /srv/ditled-stg/pg for rollback).
+# Secrets (.env, 600 root): PAYLOAD_SECRET, DATABASE_URI, EPENYIARAN_*. Data: prod mirror (sanitized) via
+# mirror-from-prod.sh. See README.md.
 name: web-ditled-stg
 
 services:
-  db:
-    image: postgres:16.15-bookworm@sha256:0ea6700a3b4f0ae6ce746519073558aed4d88a79d8d07622a9a644946c7319c4
-    container_name: web-ditled-stg-db
-    restart: unless-stopped
-    user: "999:999"
-    environment:
-      POSTGRES_USER: ditled
-      POSTGRES_DB: ditled
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib (setup-env.sh)}
-      PGDATA: /var/lib/postgresql/data/pgdata
-    volumes:
-      - type: bind
-        source: /srv/ditled-stg/pg
-        target: /var/lib/postgresql/data
-        bind: { create_host_path: false }
-    networks: [db]
-    shm_size: 64m
-    logging:
-      driver: json-file
-      options: { max-size: "10m", max-file: "3" }
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "ditled", "-d", "ditled"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
-    mem_limit: 256m
-    cpus: 0.5
-    pids_limit: 128
-
   web:
     # Image is pinned HERE in git (tag + digest), not in .env: a tag is not a secret, deploy = PR. Built by
     # bctech-adm/led-website CI (image-stg job, NEXT_PUBLIC_SERVER_URL=staging). Rollback = revert the PR.
     image: ghcr.io/bctech-adm/led-website:sha-c2a5b4e8b88e-stg@sha256:1ef47a23c8cd823a64cb07c16ea0f50a5c8fb991744d526abf51f28e938ba7bd
     container_name: web-ditled-stg
     restart: unless-stopped
-    depends_on:
-      db: { condition: service_healthy }
     user: "1001:1001"
     read_only: true
     cap_drop: [ALL]
@@ -73,8 +40,8 @@ services:
         source: /srv/ditled-stg/data
         target: /data
         bind: { create_host_path: false }
-    # web-edge: Traefik + egress (e-Penyiaran API). db: internal, members web + db only.
-    networks: [web-edge, db]
+    # web-edge: Traefik + egress (e-Penyiaran API). db-ditled-stg: internal, members web + postgres only.
+    networks: [web-edge, db-ditled-stg]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -90,6 +57,6 @@ networks:
   web-edge:
     external: true
     name: web-edge
-  db:
-    name: web-ditled-stg-db
-    internal: true
+  db-ditled-stg:
+    external: true
+    name: db-ditled-stg

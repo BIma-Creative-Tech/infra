@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mirror prod → staging Dit. LED: DB `ditled` (shared cluster, read-only pg_dump) + media. Idempotent, can be rerun.
+# Mirror prod → staging Dit. LED: DB `ditled` → `ditled_stg` (both in the shared cluster; read-only pg_dump) + media. Idempotent, can be rerun.
 # Staging is overwritten in full. Sanitized: questions (Tanya Dit. LED: name/email/phone), attachments (PDF
 # attachments), visitor_logs, users_sessions, payload_locked_documents. CMS users are kept (same passwords as prod).
 # The prod dump (unsanitized) is deleted right after restore, and by the EXIT trap if the script fails.
@@ -10,13 +10,6 @@ DUMP="/root/ditled-stg-mirror-$(date +%Y%m%d-%H%M%S).dump"
 cd "$D"
 trap 'rm -f "$DUMP"' EXIT
 
-echo "== db up"
-docker compose up -d db
-for _ in $(seq 1 30); do
-  [[ "$(docker inspect -f '{{.State.Health.Status}}' web-ditled-stg-db)" == healthy ]] && break; sleep 2
-done
-[[ "$(docker inspect -f '{{.State.Health.Status}}' web-ditled-stg-db)" == healthy ]] || { docker logs --tail 40 web-ditled-stg-db; exit 1; }
-
 echo "== web stop (if running)"
 docker compose stop web 2>/dev/null || true
 
@@ -24,15 +17,16 @@ echo "== pg_dump prod → $DUMP"
 docker exec postgres pg_dump -U postgres -Fc --no-owner --no-acl ditled > "$DUMP"
 chmod 600 "$DUMP"
 
-echo "== restore → staging (schema public reset)"
-docker exec -i web-ditled-stg-db psql -q -v ON_ERROR_STOP=1 -U ditled -d ditled \
-  -c 'DROP SCHEMA IF EXISTS public CASCADE' -c 'CREATE SCHEMA public'
-docker exec -i web-ditled-stg-db pg_restore --no-owner --no-acl --exit-on-error -U ditled -d ditled < "$DUMP"
+echo "== restore → staging DB ditled_stg in the shared cluster (schema public reset, objects owned by ditled_stg)"
+docker exec -i postgres psql -q -v ON_ERROR_STOP=1 -U postgres -d ditled_stg \
+  -c 'DROP SCHEMA IF EXISTS public CASCADE' -c 'CREATE SCHEMA public AUTHORIZATION ditled_stg'
+docker exec -i postgres pg_restore --no-owner --no-acl --role=ditled_stg --exit-on-error -U postgres -d ditled_stg < "$DUMP"
 rm -f "$DUMP"
 echo "== dump deleted"
 
 echo "== sanitize"
-docker exec -i web-ditled-stg-db psql -v ON_ERROR_STOP=1 -U ditled -d ditled <<'SQL'
+docker exec -i postgres psql -v ON_ERROR_STOP=1 -U postgres -d ditled_stg <<'SQL'
+SET ROLE ditled_stg;
 TRUNCATE questions, attachments, visitor_logs, users_sessions, payload_locked_documents CASCADE;
 SELECT (SELECT count(*) FROM users) users, (SELECT count(*) FROM questions) questions,
        (SELECT count(*) FROM visitor_logs) visitor_logs, (SELECT count(*) FROM media) media;
