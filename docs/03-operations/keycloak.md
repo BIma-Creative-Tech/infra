@@ -120,7 +120,7 @@ Setelah akses pulih: hapus user `tmp-recovery` di realm master.
 ```bash
 cd /opt/infra/identity/keycloak
 ./scripts/bootstrap.sh              # sekali / idempoten: .env (KC_DB_PASSWORD dari postgres/.env)
-docker compose up -d --build        # build image teroptimasi + start
+docker compose pull && docker compose up -d   # image GHCR (tag+digest di compose) + start
 docker compose ps                   # keycloak: (healthy)  (start ±30–60 s; recreate plan 06 S8 2026-09-25: discovery
                                     #  tidak tersedia ±27 s, 22:06:09–36 WIB)
 docker logs --tail 50 keycloak
