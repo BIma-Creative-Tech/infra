@@ -52,3 +52,25 @@
 - Found: **reboot pending** (kernel 6.8.0-155 installed, 147 running) → P1b H2.
 
 ## 2026-12-16 P1b plan written (draft): PLAN-P1b-apps.md
+
+## 2026-12-16 P1b answers (owner): Q1 default (remove e2e + pk_drms_stg__old), **Q2 PostGIS → move into the shared cluster**, **Q3 reboot now**, Q4 default (replace pacetara deployer with tag deploys).
+
+## 2026-12-16 P1b H1 hygiene (done)
+- Backup first: `/opt/infra/backups/saas-cleanup/20261216-101234-h1` (700/600): pg_dump -Fc of 4 e2e DBs + pk_drms_stg__old (temporarily ALLOW_CONNECTIONS true, set back) + control_plane_staging; e2e filestores, routes, 9 orphan filestores (tar). `pg_restore -l` lists 512–516 / 97 / 29 table-data entries.
+- e2e tenants (jasa-kly8c, kopi3, resto, umkm-1k6q3), same procedure as 2026-10-04 (saas-progress.md): `provision-odoo-sso.sh --disable` (re-run → changed=0) → `render-client-route.sh --remove` (hosts 404) → `odoo db drop` (DB + filestore) → CP staging: clients/subscriptions `terminated`, environments absent/removed/disabled, audit `tenant.terminate` (system:ops). KC clients stay disabled; OIDC secret files not removed (secrets dir is off-limits for Claude).
+- `DROP DATABASE pk_drms_stg__old` (0 sessions); drms-kas staging 200 after.
+- Orphan staging filestores removed (9 folders, ~400 MB, archived): staging filestore list now = existing DBs only.
+- `docker rm pw-e2e`, `docker builder prune -f` (4.07 GB), `docker image prune -f` (dangling only). Disk 105 G → 101 G used. Tagged rollback images untouched (19 GB reclaimable → later, keep last 2 tags).
+- Check: 0 e2e DBs/filestores/routes; expomedia staging 200.
+
+## 2026-12-16 P1b H2 reboot (owner: "reboot saja")
+- Pre-checks: ssh via ssh.socket (enabled; generator listens 22 + 2221; ssh.service "disabled" = normal for socket activation), docker/containerd/ufw enabled, all running containers have restart policy unless-stopped/always, zram generator + modules for 6.8.0-155 present, last restic 01:30 OK.
+- Reboot scheduled with `shutdown -r +2` ~10:45 WIB. **Post-reboot check pending**: `sudo bash /root/work/platform-inventory/post-reboot-check.sh`.
+- Rebooted 10:31 WIB. Post-reboot check (10:34): kernel **6.8.0-155**, zram0 active (prio 100), swapfiles 0 B used, ssh 22+2221, ufw active, all sites 200/307,
+  no unhealthy containers, **but `mailserver` Exited (255) "failed to set up container networking: Address already in use"** → mail ports 25/465/587/993 closed.
+- Cause: `mail-mcp` (no fixed IP) started first and took 10.100.45.2 on `mail-mcp-mail`, mailserver's fixed IP.
+- Fix (10:36): `docker stop mail-mcp && docker start mailserver && docker start mail-mcp` → mailserver .2, mail-mcp .3. Mail down ~4–5 min (10:31–10:36).
+- Check: mailserver healthy, 25/465/587/993 open, mail queue empty, 48 containers running (same list as before reboot), `infra-healthcheck` passes
+  and its RESOLVED email went out (swap alarm cleared by reboot), mcp-mail endpoint 403 (unchanged).
+- Permanent fix: PR pins mail-mcp to `ipv4_address: 10.100.45.3`. Scan of all networks: `mail-mcp-mail` was the only network mixing fixed and dynamic IPs
+  (`webmail-mail` has fixed IPs for all members).
