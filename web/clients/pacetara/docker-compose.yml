@@ -111,7 +111,7 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   postgres:
-    image: postgis/postgis:16-3.5-alpine
+    image: postgis/postgis:16-3.5-alpine@sha256:47e961a569fd52ff31f0fe205ed91eeab17d9f5fff6722e6d7ea6b588748b293
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -132,7 +132,7 @@ services:
   # Nama layanan tetap "redis" agar REDIS_URL dan protokol tidak berubah. Nama berkas data berbeda dari Redis
   # (valkey.rdb, valkeyaof) supaya Valkey mulai bersih dan tidak gagal membaca format RDB Redis 7.4.
   redis:
-    image: valkey/valkey:8.1.11-alpine
+    image: valkey/valkey:8.1.11-alpine@sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a
     restart: unless-stopped
     command: ["valkey-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes", "--maxmemory-policy", "noeviction",
               "--dbfilename", "valkey.rdb", "--appenddirname", "valkeyaof"]
@@ -151,7 +151,7 @@ services:
   # Penyimpanan objek kompatibel S3 (pengganti MinIO; lihat docs/KEPUTUSAN.md).
   # Konsol admin dan port S3 tidak dipublish; akses berkas lewat URL bertanda tangan dari API.
   s3:
-    image: chrislusf/seaweedfs:4.53
+    image: chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0
     restart: unless-stopped
     environment:
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
@@ -176,7 +176,7 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   s3-init:
-    image: chrislusf/seaweedfs:4.53
+    image: chrislusf/seaweedfs:4.53@sha256:ccad23e18639c8b98cee17e7100b95830a06077b56d8e5b006d6dcf8ec5e94a0
     restart: "no"
     depends_on:
       s3: { condition: service_healthy }
@@ -199,7 +199,7 @@ services:
   # Disajikan Caddy/Traefik di https://${API_DOMAIN}/tiles/. Profil "tiles": baru dinyalakan setelah data dibangun
   # (infra/tiles/build-tiles.sh), karena tileserver berhenti jika berkas tidak ada.
   tiles:
-    image: maptiler/tileserver-gl:v5.7.0
+    image: maptiler/tileserver-gl:v5.7.0@sha256:24d0364e1d40da0ae3fb3269f617c26e36a883ad4b7454e5c4064a8795bfc807
     profiles: ["tiles"]
     restart: unless-stopped
     command: ["--file", "/data/indonesia.mbtiles", "--port", "8080"]
@@ -217,7 +217,7 @@ services:
   # Pembangun data tile sekali jalan: Planetiler (Apache-2.0) mengunduh ekstrak OSM Indonesia dari Geofabrik
   # lalu menulis MBTiles. Butuh internet keluar, ~4 GB disk sementara, RAM sesuai JAVA_TOOL_OPTIONS.
   tiles-build:
-    image: ghcr.io/onthegomap/planetiler:0.10.2
+    image: ghcr.io/onthegomap/planetiler:0.10.2@sha256:cf32202dbc001a9ab4bc11534b642b13de3798179817da8558e567a3d13dd403
     profiles: ["tiles-build"]
     restart: "no"
     working_dir: /data
@@ -254,7 +254,7 @@ services:
 
   # Hanya lokal: menangkap email OTP. Jalankan dengan --profile dev, buka http://127.0.0.1:8025
   mailpit:
-    image: axllent/mailpit:v1.31.2
+    image: axllent/mailpit:v1.31.2@sha256:74d609a42ec279aa63c6b4622a6fa9b5408d1ad5b1d76a1c4be40a265ce0863d
     profiles: ["dev"]
     restart: unless-stopped
     ports:
