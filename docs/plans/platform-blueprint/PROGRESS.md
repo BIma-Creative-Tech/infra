@@ -107,7 +107,8 @@
   from `deploy/stacks.txt`. Forced command `infra-deploy-ssh` for both keys of user `deploy` (admin + new CI key);
   stray pasted text line removed. Workflow `deploy.yml`, environment `production` (main only), secrets
   `DEPLOY_SSH_KEY`/`DEPLOY_KNOWN_HOSTS`; SSH connect retry ×3 (#91). Ansible tag `deploy_path`.
-- Finding: role `users` task `authorized_keys admin` is `exclusive` with 1 key; admin has 4 → never `--tags users`.
+- Finding: role `users` task `authorized_keys admin` is `exclusive` with 1 key; admin had 4. Resolved 2026-12-17:
+  owner kept only `infra_ssh_pubkey`, the other 3 (unused ≥ 1 month) removed via `--tags users`.
 - Tests: forced command rejects shell/non-allowlisted/bad rev; dispatch deploy of starter; merge-triggered deploys
   of pacetara (#90, first attempt SSH timeout → rerun OK), ditled-stg (#93), ditled + pacetara (#94).
 
