@@ -71,7 +71,7 @@ services:
   postgres:
     container_name: pacetara-postgres
     <<: *logging
-    mem_limit: 1g
+    mem_limit: 512m   # 2026-12-16 X1: 1g → 512m (puncak working set 15 hari 54 MiB; shared_buffers bawaan 128 MB)
     cpus: 1.0
 
   redis:

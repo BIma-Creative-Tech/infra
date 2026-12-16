@@ -56,8 +56,8 @@ services:
       retries: 3
       start_period: 40s
       start_interval: 2s
-    # Payload + Next server + sharp: lebih berat dari website statis (template 256m). Pantau `docker stats`, turunkan bila stabil.
-    mem_limit: 1g
+    # Payload + Next server + sharp: lebih berat dari website statis (template 256m).
+    mem_limit: 512m   # 2026-12-16 X1: 1g → 512m (puncak working set 15 hari 230 MiB, 0 OOM; tmpfs unggahan ≤ 10 MB)
     cpus: 1
     pids_limit: 256
 
