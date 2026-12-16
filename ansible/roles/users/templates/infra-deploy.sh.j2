@@ -91,7 +91,7 @@ for stack in "${stacks[@]}"; do
   while :; do
     pending="$(docker ps -a --filter "label=com.docker.compose.project=$project" \
       --format '{{ '{{' }}.Names{{ '}}' }} {{ '{{' }}.Status{{ '}}' }}' \
-      | grep -E '\((starting|unhealthy)\)|^[^ ]+ (Created|Restarting|Exited \([1-9])' || true)"
+      | grep -E '\((health: starting|unhealthy)\)|^[^ ]+ (Created|Restarting|Exited \([1-9])' || true)"
     [[ -z "$pending" ]] && break
     (( SECONDS < deadline )) || die "stack $stack tidak healthy dalam ${HEALTH_TIMEOUT}s: ${pending//$'\n'/; }"
     sleep 3
