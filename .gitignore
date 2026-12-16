@@ -21,3 +21,6 @@ staging/odoo/pylib/
 # data mart (ADR 0016): paket dbt dibangun dari datamart/requirements.txt; config lokal
 datamart/pylib/
 datamart/datamart.env
+
+# Mail MCP (ADR 0020): middleware basicAuth berisi hash secret connector — dibuat mail-mcp/scripts/bootstrap.sh
+traefik/dynamic/platform/mail-mcp-auth.yml
