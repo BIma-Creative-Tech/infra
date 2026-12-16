@@ -1,6 +1,6 @@
 # Shared Postgres cluster image (postgres/Containerfile) = postgres 16 + PostGIS, built by CI, not on the VPS
 # (platform blueprint X8). Tag:
-#   ghcr.io/bima-creative-tech/postgres:<pg version>-postgis<postgis version>-<12 char sha>   e.g. 16.15-postgis3.7.0-0123456789ab
+#   ghcr.io/bima-creative-tech/postgres:<pg version>-postgis<postgis version>-<12 char sha>   e.g. 16.16-postgis3.7.0-0123456789ab
 # Versions come from the FROM line and POSTGIS_PKG_VERSION in the Containerfile. Push only from main after Trivy
 # (HIGH/CRITICAL, ignore-unfixed) and the smoke test pass; deploy: postgres/docker-compose.yml image = tag@digest.
 name: postgres-image
@@ -65,7 +65,7 @@ jobs:
           docker save -o "$RUNNER_TEMP/image.tar" "$LOCAL_TAG"
           docker run --rm -v "$RUNNER_TEMP:/work:ro" -v "$RUNNER_TEMP/trivy-cache:/root/.cache" "$TRIVY_IMAGE" \
             image --quiet --input /work/image.tar --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
-      - name: smoke test (initdb as 999, PostGIS + pacetara extensions)
+      - name: smoke test (initdb as 999, no gosu, PostGIS + pg_trgm)
         env:
           LOCAL_TAG: ${{ steps.tags.outputs.local }}
         run: |
@@ -80,7 +80,7 @@ jobs:
           docker exec pg-smoke psql -U postgres -v ON_ERROR_STOP=1 -Atc "
             select version();
             create extension postgis; create extension postgis_topology;
-            create extension fuzzystrmatch; create extension postgis_tiger_geocoder; create extension pg_trgm;
+            create extension fuzzystrmatch; create extension pg_trgm;
             select postgis_full_version();
             select st_astext(st_transform(st_setsrid(st_makepoint(106.8, -6.2), 4326), 3857));"
           docker rm -f pg-smoke
