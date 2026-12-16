@@ -1,5 +1,5 @@
 # Shared Postgres cluster image = postgres:16.16-bookworm (ADR 0001, minor bump from 16.15) + PostGIS from PGDG (platform blueprint X8,
-# owner Q2: pacetara PostGIS moves into the shared cluster). Same Postgres major/minor and the same uid 999 as the
+# owner Q2: pacetara PostGIS moves into the shared cluster). Same Postgres major (16) and the same uid 999 as the
 # base image → the existing data directory (16.15 → 16.16 is a minor release) is used as is. Built + scanned + pushed by CI
 # (.github/workflows/postgres-image.yml):
 #   ghcr.io/bima-creative-tech/postgres:<pg version>-postgis<postgis version>-<12 char sha>
