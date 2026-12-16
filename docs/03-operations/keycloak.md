@@ -128,7 +128,9 @@ docker compose down                 # stop; data di Postgres
 ```
 - Rotasi password DB: ikuti `postgres.md` §Rotasi → `./scripts/bootstrap.sh` (menyinkronkan `KC_DB_PASSWORD`)
   → `docker compose up -d`.
-- Upgrade: ubah tag+digest di `Containerfile` → `docker compose up -d --build`; baca upgrading guide dulu.
+- Upgrade (sejak 2026-12-16, P1b A2): baca upgrading guide dulu → PR ubah tag+digest di `Containerfile` → CI
+  `keycloak-image.yml` (Trivy) push `ghcr.io/bima-creative-tech/keycloak:<versi>-<12 sha>` → PR ganti `image:` (tag+digest) di
+  `docker-compose.yml` → backup DB keycloak → `docker compose pull && docker compose up -d`. Tidak ada build di VPS.
 
 ## Client Odoo per tenant (plan 04, ADR 0008)
 
