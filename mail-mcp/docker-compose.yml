@@ -47,7 +47,10 @@ services:
       MCP_EMAIL_SERVER_LOG_LEVEL: INFO
     networks:
       mail-mcp-edge: {}       # Traefik → mail-mcp:9557 (--internal, 10.100.44.0/24)
-      mail-mcp-mail: {}       # IMAPS 993 / SMTPS 465 ke mailserver 10.100.45.2 (--internal, 10.100.45.0/24)
+      mail-mcp-mail:          # IMAPS 993 / SMTPS 465 ke mailserver 10.100.45.2 (--internal, 10.100.45.0/24)
+        # IP tetap: tanpa ini mail-mcp bisa start lebih dulu saat boot dan mengambil .2 (IP tetap mailserver) →
+        # mailserver gagal "Address already in use" (insiden reboot 2026-12-16, port mail mati ±4 menit).
+        ipv4_address: 10.100.45.3
     # Nama sertifikat mail.bimacreative.tech → IP mailserver di network internal (tanpa hairpin; pola webmail ADR 0012).
     extra_hosts:
       - "mail.bimacreative.tech:10.100.45.2"
@@ -76,6 +79,6 @@ networks:
     external: true
     name: mail-mcp-edge
   mail-mcp-mail:
-    # Dibuat scripts/bootstrap.sh: 10.100.45.0/24 --internal — anggota: mailserver (.2) + mail-mcp saja.
+    # Dibuat scripts/bootstrap.sh: 10.100.45.0/24 --internal — anggota: mailserver (.2) + mail-mcp (.3) saja — keduanya IP tetap.
     external: true
     name: mail-mcp-mail
