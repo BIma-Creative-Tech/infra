@@ -1,0 +1,59 @@
+# API FitLokal (Fastify + Postgres) — api-fitlokal-prod di https://fitlokal-api.bimacreative.tech (plan 21).
+# Pola web/clients/ditled: image dibangun LOKAL dari sumber di /home/admin/src/fitlokal-api (TEMPORARY, tanpa GHCR):
+#   docker build -t api-fitlokal:<tag> .          (Dockerfile repo FitLokal/backend)
+# Kontrak image: port 3000, GET /health → 200, uid 1000 (USER node), rootfs read-only (tulis: /tmp saja; migrasi SQL
+# dibaca dari image). DB = Postgres shared (network db-fitlokal), skema = migrations/*.sql yang dijalankan app saat start.
+# Tidak ada port di-publish; Traefik → http://api-fitlokal-prod:3000 (network web-edge,
+# router traefik/dynamic/clients/api-fitlokal-prod.yml). Semua secret di .env (600 root, di-ignore git).
+name: api-fitlokal-prod
+
+services:
+  api:
+    image: api-fitlokal:${FITLOKAL_TAG:?FITLOKAL_TAG wajib (tag image, lihat README)}
+    container_name: api-fitlokal-prod
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    env_file:
+      - .env
+    environment:
+      PORT: "3000"
+      HOST: 0.0.0.0
+      NODE_ENV: production
+      # DATABASE_URL (postgres://fitlokal:…@postgres:5432/fitlokal), JWT_SECRET, ADMIN_TOKEN, NINE_ROUTER_*,
+      # PLAY_*, RTDN_SECRET ada di .env — secret. ALLOW_DEV_PREMIUM harus false di prod.
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700,size=32m
+    volumes:
+      # Service account Google Play (opsional): /opt/infra/web/clients/fitlokal/secrets/play-service-account.json.
+      # Direktori harus ada (README langkah 4); boleh kosong sampai kredensial Play tersedia.
+      - type: bind
+        source: ./secrets
+        target: /run/secrets
+        read_only: true
+        bind: { create_host_path: false }
+    networks: [web-edge, db-fitlokal]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 128
+
+networks:
+  web-edge:
+    external: true
+    name: web-edge
+  db-fitlokal:
+    # --internal, anggota hanya postgres + api-fitlokal-prod (postgres/scripts/bootstrap.sh, 10.100.31.0/24)
+    external: true
+    name: db-fitlokal
