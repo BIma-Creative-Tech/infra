@@ -1,0 +1,42 @@
+# Ollama (MIT) — LLM lokal CPU-only untuk 9router. Dipasang 2026-11-01.
+# Tanpa port host: 9router (network 9router_default) memanggil http://ollama:11434.
+# P1b A6 (2026-12-16): compose ini di git (/opt/infra/ai/ollama); model tetap di /opt/ollama/models (path absolut).
+# Berjalan sebagai root (image resmi menyimpan model di /root/.ollama); non-root = keputusan terpisah.
+name: ollama
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.13@sha256:b2f0122c476bc9fe7ce679d8bb4bd555351e25e2554eefb156f61cb0a89cf429
+    container_name: ollama
+    restart: unless-stopped
+    init: true
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_KEEP_ALIVE: 5m          # model dilepas dari RAM setelah 5 menit idle
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_CONTEXT_LENGTH: "16384"  # default 4096 memotong prompt client (CLAUDE.md); 2026-11-02
+    networks:
+      - 9router_default
+    volumes:
+      - /opt/ollama/models:/root/.ollama
+    # Batas resource agar DRMS/Odoo tidak terganggu (host 4 vCPU / 15 GiB, tanpa GPU).
+    cpus: 1.5
+    mem_limit: 4g
+    memswap_limit: 4g
+    pids_limit: 256
+    blkio_config:
+      weight: 100
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  9router_default:
+    external: true
