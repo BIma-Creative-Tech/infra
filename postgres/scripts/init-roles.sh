@@ -33,6 +33,9 @@ APPS=(
   # Dit. LED (Payload CMS 3; web/clients/ditled/README.md). Pola erajaya: satu role = OWNER DB, prodMigrations Payload
   # berjalan di container app saat start. Limit 10 = pool default node-postgres. Hosting SEMENTARA sampai VPS Komdigi.
   "ditled:ditled:PG_DITLED_PASSWORD:10"
+  # Dit. LED STAGING (P1b A5, 2026-12-17): sebelumnya container Postgres sendiri (web-ditled-stg-db). Pola sama dengan
+  # prod; nama `_stg` di luar regex pg_hba pool Odoo staging. Limit 10 (pemakaian nyata cluster ±31/200).
+  "ditled_stg:ditled_stg:PG_DITLED_STG_PASSWORD:10"
 )
 
 get_var() { grep -E "^$1=" "$ENV_FILE" | head -n1 | cut -d= -f2-; }

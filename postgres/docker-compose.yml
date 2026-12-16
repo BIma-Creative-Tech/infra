@@ -56,6 +56,7 @@ services:
       - db-erajaya-stg    # 10.100.29.0/24 — erajaya-staging-web (erajaya-loyalty STAGING)
       - db-ditled         # 10.100.30.0/24 — web-ditled-prod (Dit. LED, Payload)
       - db-fitlokal       # 10.100.31.0/24 — api-fitlokal-prod (FitLokal API, plan 21)
+      - db-ditled-stg     # 10.100.32.0/24 — web-ditled-stg (Dit. LED staging, P1b A5)
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "/var/run/postgresql"]
       interval: 10s
@@ -122,3 +123,8 @@ networks:
     # FitLokal API (web/clients/fitlokal). Live: network create + `docker network connect db-fitlokal postgres` (tanpa recreate).
     external: true
     name: db-fitlokal
+  db-ditled-stg:
+    # Dit. LED STAGING (web/clients/ditled-stg, P1b A5 2026-12-17; sebelumnya container Postgres sendiri).
+    # Live: network create + `docker network connect db-ditled-stg postgres` (tanpa recreate).
+    external: true
+    name: db-ditled-stg
