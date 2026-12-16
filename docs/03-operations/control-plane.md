@@ -171,6 +171,11 @@ Tombol "Masuk" (`loginAction`) dan "Keluar" (`logoutAction` di `Nav`) adalah **S
 
 ## Deploy / upgrade
 
+**Sejak 2026-12-16 (P1b A2) prod + staging memakai image GHCR** dari CI repo control-plane (push ke main →
+`ghcr.io/bima-creative-tech/control-plane:sha-<12>`), di-pin di compose (tag + digest); `CONTROL_PLANE_TAG` tidak berlaku lagi.
+Deploy = PR yang mengganti baris `image:` (staging dulu) → `docker compose pull && docker compose up -d` (migrate jalan dulu)
+→ smoke di bawah. Rollback = revert PR + pull/up (migrasi hanya maju, lihat §Rollback). Langkah build lokal di bawah = cara lama.
+
 ```bash
 # 1) build tag baru dari commit main repo control-plane (context = git archive → tanpa file lokal/.env)
 cd /opt/src/control-plane && git fetch && git checkout main && git pull --ff-only
