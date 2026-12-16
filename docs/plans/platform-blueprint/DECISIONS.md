@@ -13,3 +13,4 @@ Lives in `docs/plans/platform-blueprint/`.
 | D7 | 2026-12-16 | ~~Pacetara and ditled-stg own Postgres containers are out of scope.~~ **Superseded by D8.** | Separate stacks (PostGIS / isolated staging). |
 | D8 | 2026-12-16 | Scope = **every running app** on the VPS, incl. pacetara, ditled, fitlokal, DRMS, control-plane, websites, 9router/ollama, mail-mcp. Supersedes D7. | Owner: earlier scope was a mistake. |
 | D9 | 2026-12-16 | Phase 1 defaults accepted: no postings on Odoo 19 until cutover; P0–P3 now, go/no-go on full port after a spike (sh_* + custom_core); replace vitraining l10n_id with core; bake addons into the CI image from Odoo 20. PLAN.md approved. | Owner accepted all defaults. |
+| D10 | 2026-12-16 | P0 defaults accepted: infra `main` protected (PR + CI checks, 0 approvals, admins not enforced); secret-bearing `.env.bak`/acme `.bak` files left for the owner; P1b drafted read-only before any app change. | Owner accepted all defaults. |

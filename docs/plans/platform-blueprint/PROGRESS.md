@@ -39,3 +39,16 @@
 - Left in place (secret-bearing, not touched): `*.env.bak-*` (control-plane stg, expomedia web, fitlokal, control-plane) and `traefik/acme/*.json.bak-*` → owner decides.
 - Worktrees: removed 17 merged+clean ones. Kept 5: `cpu-limits` (1 commit, no PR), `webmail-bct` (2 commits, no PR), `ditled-analytics` (PR #34 merged, 1 extra commit),
   `r10` (15 untracked), `r12b` (3 modified, 3523 untracked; CI-runner era, runner decommissioned).
+
+## 2026-12-16 P1: zram + branch protection
+- Branch protection on `BIma-Creative-Tech/infra` main: PR required (0 approvals), required checks actionlint/gitleaks/semgrep/trivy-fs-config/hadolint/shellcheck, no force push, no deletion, admins not enforced (emergency path). Check: `gh api .../branches/main/protection` returns these values.
+- PR #75 (merged, main c8fcb7f): role `sysctl_swap` gets zram (systemd-zram-generator, `linux-modules-extra-<kernel>` for every installed kernel image, no recommends; meta `linux-image-extra-virtual` rejected: pulled linux-image-generic + ~30 firmware packages).
+  `fs.inotify.max_user_watches` in group_vars aligned to live runtime 1048576 (file had 524288; role would have lowered it).
+  Slip: a worktree-local `ansible/collections` symlink got into the first commit; removed by a follow-up commit (force-push is blocked by hook); net PR diff clean.
+- Applied from /opt/infra: `ansible-playbook site.yml --tags sysctl_swap --diff` → ok=18 changed=4 failed=0.
+- Check: `zramctl` → /dev/zram0 zstd 3.9G; `swapon --show` → zram0 prio 100 above swapfiles (-2/-3); unit `systemd-zram-setup@zram0` active; re-run `--check` → changed=0;
+  `zram.ko.zst` present for 6.8.0-155; 0 unhealthy containers; erp.expomedia.id 303 (login redirect), drms-kas 200, pace 200.
+- Note: the 3.5 GiB already on /swapfile stays there (cold pages); new swap goes to zram. Not forcing `swapoff /swapfile` (heavy IO, no gain).
+- Found: **reboot pending** (kernel 6.8.0-155 installed, 147 running) → P1b H2.
+
+## 2026-12-16 P1b plan written (draft): PLAN-P1b-apps.md
