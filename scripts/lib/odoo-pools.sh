@@ -41,14 +41,22 @@ pool_for_env() {
       POOL_DOMAIN="staging.$PLATFORM_DOMAIN" ;;
     *) die "env tidak dikenal: $1" ;;
   esac
+  # PLAN P5: Odoo 20 staging pool, parallel to the 19 one. Same role/subnet/domain (DB names *_staging, pg_hba),
+  # selected with ODOO_POOL=staging20 (scripts default to the 19 pool).
+  if [[ "$1" == staging && "${ODOO_POOL:-}" == staging20 ]]; then
+    POOL=staging20; POOL_DIR="$INFRA_DIR/staging/odoo20"; POOL_CONTAINER=odoo20-staging
+  elif [[ -n "${ODOO_POOL:-}" && "${ODOO_POOL}" != "$POOL" ]]; then
+    die "ODOO_POOL=${ODOO_POOL} tidak cocok dengan env $1 (pool ${POOL})"
+  fi
 }
 
-# pool_by_name <pool-a|staging> → sama dengan pool_for_env
+# pool_by_name <pool-a|staging|staging20> → sama dengan pool_for_env
 pool_by_name() {
   case "$1" in
     pool-a) pool_for_env prod ;;
     staging) pool_for_env staging ;;
-    *) die "pool tidak dikenal: $1 (pool-a|staging)" ;;
+    staging20) ODOO_POOL=staging20 pool_for_env staging ;;
+    *) die "pool tidak dikenal: $1 (pool-a|staging|staging20)" ;;
   esac
 }
 

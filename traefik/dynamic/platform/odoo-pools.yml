@@ -25,6 +25,15 @@ http:
       loadBalancer:
         servers:
           - url: "http://odoo-staging:8072"
+    # PLAN P5: Odoo 20 staging pool (staging/odoo20), same edge network odoo-edge-stg.
+    odoo20-staging-http:
+      loadBalancer:
+        servers:
+          - url: "http://odoo20-staging:8069"
+    odoo20-staging-ws:
+      loadBalancer:
+        servers:
+          - url: "http://odoo20-staging:8072"
 
   middlewares:
     # Varian `security-headers` untuk Odoo (opsi: docs v3.7 middlewares/headers.md):

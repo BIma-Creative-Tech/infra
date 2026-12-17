@@ -15,7 +15,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/odoo-pools.sh"
 
 [[ $EUID -eq 0 ]] || die "harus root"
-[[ $# -eq 1 ]] || die "pemakaian: $0 <pool-a|staging>"
+[[ $# -eq 1 ]] || die "pemakaian: $0 <pool-a|staging|staging20>"
 pool_by_name "$1"
 [[ -f "$PG_ENV_FILE" ]] || die "tidak ada $PG_ENV_FILE (jalankan postgres/scripts/bootstrap.sh)"
 IMAGE="$(sed -n 's/^ *image: *//p' "$POOL_DIR/docker-compose.yml" | head -n1)"
