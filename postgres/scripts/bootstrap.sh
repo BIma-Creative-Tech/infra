@@ -20,7 +20,10 @@ VARS=(POSTGRES_PASSWORD PG_KEYCLOAK_PASSWORD PG_CONTROL_PLANE_PASSWORD PG_DATAMA
       PG_ERAJAYA_LOYALTY_STG_PASSWORD                     # erajaya-loyalty STAGING (Payload, owner DB; runbook erajaya-loyalty-staging.md)
       PG_DITLED_PASSWORD                                  # web-ditled-prod (Payload CMS Dit. LED, owner DB; web/clients/ditled/README.md)
       PG_FITLOKAL_PASSWORD                                # api-fitlokal-prod (API FitLokal, owner DB; plan 21)
-      PG_DITLED_STG_PASSWORD)                             # web-ditled-stg (Dit. LED STAGING, owner DB; P1b A5)
+      PG_DITLED_STG_PASSWORD                              # web-ditled-stg (Dit. LED STAGING, owner DB; P1b A5)
+      # pacetara (platform X8): nilai = POSTGRES_PASSWORD di web/clients/pacetara/.env (disalin SEBELUM bootstrap,
+      # DATABASE_URL pacetara dibangun dari variabel itu) — bila hilang, bootstrap membangkitkan nilai acak yang TIDAK cocok.
+      PG_PACETARA_PASSWORD)
 
 [[ $EUID -eq 0 ]] || { echo "harus root" >&2; exit 1; }
 
@@ -71,8 +74,11 @@ ensure_internal_network db-fitlokal     10.100.31.0/24 10.100.31.1   # api-fitlo
 # Dit. LED STAGING (P1b A5, 2026-12-17; web/clients/ditled-stg). Live: network create + `docker network connect
 # db-ditled-stg postgres` (tanpa recreate) + baris pg_hba (file di-mount dari repo) + reload.
 ensure_internal_network db-ditled-stg   10.100.32.0/24 10.100.32.1   # web-ditled-stg
+# pacetara (platform X8, 2026-12-17; web/clients/pacetara; sebelumnya container PostGIS sendiri). Live: network create +
+# `docker network connect db-pacetara postgres` (tanpa recreate) + baris pg_hba (ditulis di tempat) + reload.
+ensure_internal_network db-pacetara     10.100.33.0/24 10.100.33.1   # pacetara api/worker/migrate/backup
 # CADANGAN — belum dibuat:
-#   10.100.33.0/24–10.100.39.0/24  db-* berikutnya (10.100.32.0/24 = db-ditled-stg) (pool/dedicated Odoo, klien baru; 10.100.31.0/24 = db-fitlokal, 10.100.30.0/24 = db-ditled) — 10.100.28.0/24 = db-umami (plan 11),
+#   10.100.34.0/24–10.100.39.0/24  db-* berikutnya (10.100.33.0/24 = db-pacetara, 10.100.32.0/24 = db-ditled-stg) (pool/dedicated Odoo, klien baru; 10.100.31.0/24 = db-fitlokal, 10.100.30.0/24 = db-ditled) — 10.100.28.0/24 = db-umami (plan 11),
 #   10.100.29.0/24 = db-erajaya-stg
 # Untuk mengaktifkan: tambahkan baris ensure_internal_network di atas + `docker network connect <net> postgres` + compose.
 

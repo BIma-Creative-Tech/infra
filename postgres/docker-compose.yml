@@ -58,6 +58,7 @@ services:
       - db-ditled         # 10.100.30.0/24 — web-ditled-prod (Dit. LED, Payload)
       - db-fitlokal       # 10.100.31.0/24 — api-fitlokal-prod (FitLokal API, plan 21)
       - db-ditled-stg     # 10.100.32.0/24 — web-ditled-stg (Dit. LED staging, P1b A5)
+      - db-pacetara       # 10.100.33.0/24 — pacetara api/worker/migrate/backup (platform X8)
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "/var/run/postgresql"]
       interval: 10s
@@ -129,3 +130,8 @@ networks:
     # Live: network create + `docker network connect db-ditled-stg postgres` (tanpa recreate).
     external: true
     name: db-ditled-stg
+  db-pacetara:
+    # pacetara (web/clients/pacetara, platform X8 2026-12-17; sebelumnya container PostGIS sendiri).
+    # Live: network create + `docker network connect db-pacetara postgres` (tanpa recreate).
+    external: true
+    name: db-pacetara
