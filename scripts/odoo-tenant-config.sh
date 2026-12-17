@@ -117,17 +117,20 @@ else
   # Nilai sudah tervalidasi regex (UUID / off|compat|strict) → aman sebagai literal Python.
   out="$(odoo_cli shell --log-level=warn 2>&1 <<PY
 ICP = env['ir.config_parameter'].sudo()
+# Odoo 20 removed get_param/set_param (typed get_str/set_str…; values are stored as text either way).
+icp_get = ICP.get_param if hasattr(type(ICP), 'get_param') else (lambda k: ICP.get_str(k) or False)
+icp_set = ICP.set_param if hasattr(type(ICP), 'set_param') else ICP.set_str
 want = {'sh_auth_oidc.expected_tenant_id': '${TENANT_ID}', 'sh_auth_oidc.tenant_check': '${MODE}',
         'sh_auth_oidc.platform_tenant_id': '${PLATFORM_ID}'}
 dry = ${DRY} == 1
 n = 0
 for key, value in want.items():
-    cur = ICP.get_param(key) or ''
+    cur = icp_get(key) or ''
     if cur != value:
         n += 1
         print('CFG_CHANGE %s: %s -> %s' % (key, cur or '-', value))
         if not dry:
-            ICP.set_param(key, value)
+            icp_set(key, value)
 if dry or not n:
     env.cr.rollback()
 else:
