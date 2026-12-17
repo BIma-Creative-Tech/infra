@@ -12,6 +12,9 @@ x-limits: &logging
     options: { max-size: "10m", max-file: "3" }
 
 # P1b A1 (2026-12-16): CPU-limit juga untuk postgres/redis/s3/backup; image pihak ketiga dipin tag@digest.
+# Platform X8 (2026-12-17): database di cluster Postgres bersama (DB/role `pacetara`, PostGIS 3.7) lewat network
+# `db-pacetara`; nama host `postgres` di DATABASE_URL/PGHOST kini = container cluster. Layanan `postgres` (PostGIS sendiri)
+# hanya hidup dengan `--profile own-db` (rollback; volume pgdata disimpan). depends_on ke postgres di-!reset.
 # P1b A4 (2026-12-16): image aplikasi dipin DI SINI (tag <sha12> dari CI repo pacetara + digest), bukan :latest/IMAGE_TAG
 # di .env. Deployer auto-pull (docker.sock) dihapus. Rilis = PR yang mengganti tag+digest ketujuh baris image di bawah
 # (satu commit pacetara untuk semua) → merge → GitHub Actions deploy (infra-deploy). Rollback = revert PR (migrasi
@@ -24,7 +27,7 @@ services:
     image: ghcr.io/bctech-adm/pacetara-backend:016206877400@sha256:42ee6ce7a60ffe4ec123a8f79e3329fe767d36afee2fd1304a11e408f9cb964a
     container_name: pacetara-api
     <<: *logging
-    networks: [internal, edge, web-edge]
+    networks: [internal, edge, web-edge, db-pacetara]
     # Mesin verifikasi KTP (OCR + model wajah) memakai ±360 MB di atas API (±150 MB); 512m membuat container
     # mati kehabisan memori di tengah verifikasi (KEPUTUSAN #316).
     mem_limit: 1g
@@ -52,6 +55,7 @@ services:
     image: ghcr.io/bctech-adm/pacetara-backend:016206877400@sha256:42ee6ce7a60ffe4ec123a8f79e3329fe767d36afee2fd1304a11e408f9cb964a
     container_name: pacetara-worker
     <<: *logging
+    networks: [internal, edge, db-pacetara]
     mem_limit: 512m
     cpus: 0.5
     cap_drop: [ALL]
@@ -60,6 +64,8 @@ services:
     image: ghcr.io/bctech-adm/pacetara-backend:016206877400@sha256:42ee6ce7a60ffe4ec123a8f79e3329fe767d36afee2fd1304a11e408f9cb964a
     container_name: pacetara-migrate
     <<: *logging
+    networks: [internal, db-pacetara]
+    depends_on: !reset {}
 
   wa-otp:
     image: ghcr.io/bctech-adm/pacetara-wa-otp:016206877400@sha256:a11e433f82d283c0e5508cec08d04ba1eb470de95500ff408643234643a5c1da
@@ -69,6 +75,7 @@ services:
     cpus: 0.5
 
   postgres:
+    profiles: ["own-db"]   # X8: tidak dipakai lagi; hanya untuk rollback
     container_name: pacetara-postgres
     <<: *logging
     mem_limit: 512m   # 2026-12-16 X1: 1g → 512m (puncak working set 15 hari 54 MiB; shared_buffers bawaan 128 MB)
@@ -103,6 +110,8 @@ services:
     image: ghcr.io/bctech-adm/pacetara-backup:016206877400@sha256:ed86fc0d98e172b272a8bf830a5f3caa630a09abbe16a9d59cd562c81b6c2d6d
     container_name: pacetara-backup
     <<: *logging
+    networks: [internal, edge, db-pacetara]
+    depends_on: !reset {}
     mem_limit: 256m
     cpus: 0.5
 
@@ -110,3 +119,7 @@ networks:
   web-edge:
     external: true
     name: web-edge
+  db-pacetara:
+    # Platform X8: network --internal ke cluster Postgres (postgres/scripts/bootstrap.sh, 10.100.33.0/24).
+    external: true
+    name: db-pacetara
