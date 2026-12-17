@@ -1,0 +1,71 @@
+# PLAN P5 — Odoo CE 20.0 staging pool, parallel to the 19 staging pool (staging/odoo). Platform blueprint §1.2/§1.4:
+# addons are baked into the image (repo BIma-Creative-Tech/odoo-image, addons.lock); no addons/pylib mounts.
+# Bootstrap once: /opt/infra/scripts/odoo-pool-bootstrap.sh staging20 (.env 600 + secrets/, same role odoo_staging).
+# DB: ODOO_POOL=staging20 scripts/provision-odoo-db.sh <slug>20 staging --host <slug>-erp20.staging.bimacreative.tech
+# (DB name must end in _staging: pg_hba db-odoo-staging rule). Router: render-client-route.sh with the same ODOO_POOL.
+# No published ports: Traefik reaches odoo20-staging:8069/:8072 over odoo-edge-stg. Rollback: `docker compose down`
+# (filestore volume kept) + remove the client router file.
+name: odoo20-staging
+
+services:
+  odoo:
+    # odoo-image main 5e6d5421a9c7 = odoo:20.0-20261215 + shared 25b3810 + athera d50efc6 + expomedia 33cd279.
+    image: ghcr.io/bima-creative-tech/odoo-pool:20.0-sha-5e6d5421a9c7@sha256:d719d9bf94388ee2a2454263adecc9aff3d9e25b3170a3145ac1378f84213fd4
+    container_name: odoo20-staging
+    hostname: odoo20-staging
+    restart: unless-stopped
+    user: "100:101"
+    env_file:
+      - .env        # PGHOST/PGPORT/PGUSER/PGPASSWORD + ODOO_ADMIN_PASSWD (hash) — 600, not in git
+    environment:
+      # Same contract as staging/odoo (sh_auth_oidc secret per DB from files, issuer allowlist).
+      SH_OIDC_SECRET_DIR: /run/sh-oidc
+      SH_OIDC_TRUSTED_ISSUERS: https://auth.bimacreative.tech/realms/platform-staging
+      # sh_dbfilter_header: X-Sh-Odoo-Db only trusted from the odoo-edge-stg subnet (traefik). Literal value.
+      SH_DBFILTER_TRUSTED_PROXIES: "10.100.13.0/24"
+    command: ["odoo"]
+    volumes:
+      - ./odoo.conf:/etc/odoo/odoo.conf:ro
+      - filestore:/var/lib/odoo
+      - type: bind
+        source: ./secrets/oidc
+        target: /run/sh-oidc
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:uid=100,gid=101,mode=1777,size=512m
+    networks:
+      - db-odoo-staging   # → postgres:5432 (pg_hba: role odoo_staging, DB *_staging, 10.100.22.0/24)
+      - odoo-edge-stg     # Traefik → :8069/:8072 + OIDC egress (10.100.13.0/24)
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8069/web/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    # PLAN §5: 20 staging 2 GiB / 1.0 CPU, workers=3 (2 workers deadlocked on parallel PDF on 19, see staging/odoo).
+    mem_limit: 2g
+    cpus: 1.0
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  filestore:
+    name: odoo20_staging_data
+
+networks:
+  db-odoo-staging:
+    external: true
+    name: db-odoo-staging
+  odoo-edge-stg:
+    external: true
+    name: odoo-edge-stg
