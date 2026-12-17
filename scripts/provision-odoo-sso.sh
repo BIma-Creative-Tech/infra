@@ -303,8 +303,12 @@ module_state() { if [[ $DB_EXISTS -eq 1 ]]; then pgq "SELECT state FROM ir_modul
 module_db_version() {
   if [[ $DB_EXISTS -eq 1 ]]; then pgq "SELECT coalesce(latest_version, '') FROM ir_module_module WHERE name = '$1' AND state = 'installed'" "$DB_NAME"; fi
 }
-code_version="$(docker exec "$POOL_CONTAINER" python3 -c 'import ast, sys; print(ast.literal_eval(open(sys.argv[1]).read())["version"])' \
-  "/mnt/extra-addons/shared/${OIDC_MODULE}/__manifest__.py" 2>/dev/null || true)"
+# Addons: mounted at /mnt/extra-addons (19 pools) or baked into the image at /opt/odoo/addons (20, odoo-image).
+code_version="$(docker exec "$POOL_CONTAINER" python3 -c 'import ast, os, sys
+p = next(p for p in sys.argv[1:] if os.path.isfile(p))
+print(ast.literal_eval(open(p).read())["version"])' \
+  "/mnt/extra-addons/shared/${OIDC_MODULE}/__manifest__.py" "/opt/odoo/addons/shared/${OIDC_MODULE}/__manifest__.py" \
+  2>/dev/null || true)"
 st_oauth="$(module_state auth_oauth)"; st_oidc="$(module_state "$OIDC_MODULE")"
 db_version="$(module_db_version "$OIDC_MODULE")"
 log "modul: auth_oauth='${st_oauth:-absent}' ${OIDC_MODULE}='${st_oidc:-absent}' (DB ${db_version:--}, kode pool ${code_version:--})"
@@ -405,9 +409,12 @@ changed = 0
 want = json.loads(r'''${PROVIDER_VALS}''')
 icp_want = json.loads(r'''${ICP_VALS}''')
 ICP = env['ir.config_parameter'].sudo()
+# Odoo 20 removed get_param/set_param (typed get_str/set_str…; values are stored as text either way).
+icp_get = ICP.get_param if hasattr(type(ICP), 'get_param') else (lambda k: ICP.get_str(k) or False)
+icp_set = ICP.set_param if hasattr(type(ICP), 'set_param') else ICP.set_str
 for key, val in icp_want.items():
-    if ICP.get_param(key) != val:
-        ICP.set_param(key, val)
+    if icp_get(key) != val:
+        icp_set(key, val)
         changed += 1
         print('CHANGE ICP %s=%s' % (key, val))
 P = env['auth.oauth.provider'].sudo().with_context(active_test=False, lang='en_US')

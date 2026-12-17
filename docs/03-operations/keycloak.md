@@ -312,3 +312,15 @@ lewat symlink.
   traefik) masih bisa membuka `keycloak:8080` (plan 06 §14, opsi `http-host`).
   Jangan menambah router/path admin publik. Keycloak **tidak** join `drms-kc-admin{,-stg}` (H5): app ProyekKas mencapai
   Admin REST realm `drms`/`drms-staging` saja lewat Traefik (router `drms-kc-admin-*`, `traefik.md` §Network drms-kc-admin).
+
+## Keycloak ≥ 26.8.2: Admin REST untuk service account (2026-12-18)
+Sejak image 26.8.3 (16-12) semua panggilan Admin REST service account `automation`/`cp-admin`/`kc-realm-sync` gagal 401,
+lalu pembuatan protocol mapper 403. Dua perubahan keamanan 26.8.2 (upgrading guide "Migrating to 26.8.2"):
+1. **Audience check (CVE-2026-19688):** token Admin REST wajib membawa client scope bawaan `kc-admin-api`. Dipasang sebagai
+   *default* scope di client `automation`, `cp-admin`, `kc-realm-sync` (realm platform, platform-staging, drms, drms-staging).
+2. **Protocol mapper hanya untuk manage-realm**, kecuali tipe mapper ada di atribut realm
+   `allowedProtocolMapperTypesForClientAdministrators` (dipisah koma, default kosong). Di realm platform + platform-staging
+   diisi HANYA `oidc-usermodel-client-role-mapper` (mapper 'client roles' provision-odoo-sso.sh); automation tetap tanpa
+   manage-realm.
+Dipasang langsung di DB Keycloak (tabel `client_scope_client`, `realm_attribute`; backup `/root/pg-cluster-backup/keycloak-*`)
++ restart Keycloak (~35 s). Realm baru / client admin baru: pasang `kc-admin-api` juga. Export di realm-export/ sudah memuatnya.

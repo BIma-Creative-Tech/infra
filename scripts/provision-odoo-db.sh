@@ -111,9 +111,12 @@ ADMIN_PW="$(cat "$SECRET")"
 shell_out="$(odoo_cli shell --log-level=warn <<PY 2>&1
 changed = 0
 ICP = env['ir.config_parameter'].sudo()
+# Odoo 20 removed get_param/set_param (typed get_str/set_str…; values are stored as text either way).
+icp_get = ICP.get_param if hasattr(type(ICP), 'get_param') else (lambda k: ICP.get_str(k) or False)
+icp_set = ICP.set_param if hasattr(type(ICP), 'set_param') else ICP.set_str
 for key, val in (('web.base.url', 'https://${HOST}'), ('web.base.url.freeze', 'True')):
-    if ICP.get_param(key) != val:
-        ICP.set_param(key, val)
+    if icp_get(key) != val:
+        icp_set(key, val)
         changed += 1
         print('PARAM %s: diubah' % key)
 Users = env['res.users'].sudo().with_context(active_test=False)

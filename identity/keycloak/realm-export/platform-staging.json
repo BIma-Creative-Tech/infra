@@ -763,7 +763,8 @@
         "profile",
         "roles",
         "basic",
-        "email"
+        "email",
+        "kc-admin-api"
       ],
       "optionalClientScopes": [
         "address",
@@ -2814,7 +2815,8 @@
     "oauth2DevicePollingInterval": "5",
     "parRequestUriLifespan": "60",
     "cibaInterval": "5",
-    "realmReusableOtpCode": "false"
+    "realmReusableOtpCode": "false",
+    "allowedProtocolMapperTypesForClientAdministrators": "oidc-usermodel-client-role-mapper"
   },
   "keycloakVersion": "26.7.4",
   "userManagedAccessAllowed": false,
