@@ -36,6 +36,10 @@ APPS=(
   # Dit. LED STAGING (P1b A5, 2026-12-17): sebelumnya container Postgres sendiri (web-ditled-stg-db). Pola sama dengan
   # prod; nama `_stg` di luar regex pg_hba pool Odoo staging. Limit 10 (pemakaian nyata cluster ±31/200).
   "ditled_stg:ditled_stg:PG_DITLED_STG_PASSWORD:10"
+  # pacetara (platform X8, 2026-12-17): sebelumnya container PostGIS sendiri (role superuser). Di cluster role = OWNER DB,
+  # bukan superuser; ekstensi postgis + pg_trgm dibuat superuser sekali (CREATE EXTENSION IF NOT EXISTS di migrasi
+  # pacetara jadi no-op). Limit 22 = pool api 10 + worker 10 + migrate 1 + backup 1.
+  "pacetara:pacetara:PG_PACETARA_PASSWORD:22"
 )
 
 get_var() { grep -E "^$1=" "$ENV_FILE" | head -n1 | cut -d= -f2-; }
