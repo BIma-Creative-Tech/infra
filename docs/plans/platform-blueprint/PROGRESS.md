@@ -154,3 +154,21 @@
 - X4 done in #90/#98 (postgis, valkey, seaweedfs, tileserver pinned by digest).
 - Remaining: X8/Q2 pacetara PostGIS → shared cluster (needs a PostGIS-capable cluster image = cluster restart window
   for all prod DBs); X6 root in ollama/9router (optional; crowdsec + mailserver need root).
+
+## 2026-12-17 X8 pacetara PostGIS → shared cluster (owner Q2; #107–#111)
+- Image (#107, #108): `ghcr.io/bima-creative-tech/postgres-postgis:16.16-postgis3.7.0-141813c569b5@sha256:acdd6b68…`
+  = postgres:16.16-bookworm + PGDG PostGIS 3.7.0 (3.5 no longer on PGDG; 3.7 has no tiger_geocoder), gosu removed
+  (Trivy: Go stdlib CVEs; image runs as 999). Name `postgres` on GHCR was denied (write_package) → `postgres-postgis`.
+- Cluster swap (#109): 16.15 → 16.16, ~9 s outage 2026-12-17 02:33 WIB, all 46 containers healthy afterwards.
+  16.16 REINDEX items (unconstrained bpchar btree, gist_trgm_ops): none in any DB. Backup
+  `/root/pg-cluster-backup/pg_dumpall-20261217-022952-pre-16.16-postgis.sql.gz`.
+- Role/DB (#110): `pacetara` owner (not superuser), connlimit 22, password = pacetara's POSTGRES_PASSWORD copied to
+  `PG_PACETARA_PASSWORD` (pacetara env file unchanged), network db-pacetara 10.100.33.0/24, pg_hba written in place.
+- Cutover (#111) ~07:36 WIB, < 1 min downtime: api/worker/backup stopped → `pg_dump -e postgis -e pg_trgm -e plpgsql
+  -N tiger -N tiger_data -N topology` → old container stopped → extensions pre-created as superuser → `pg_restore
+  --role=pacetara` with TOC minus EXTENSION/COMMENT ON EXTENSION/`spatial_ref_sys` data (no custom SRIDs) → 63 tables /
+  14907 rows identical → merge = auto-deploy (migrate OK, /health database ok). Host `postgres` now = cluster.
+- Note: old Alpine (musl) collation sorted byte-wise; cluster glibc en_US.utf8 → text ORDER BY may differ slightly.
+- Rollback: revert #111, `docker compose --profile own-db up -d postgres` (volume pacetara_pgdata kept; writes made
+  after the cutover would be lost). Final dump `/root/pg-cluster-backup/pacetara-final-*.dump`.
+- pacetara DB now also in the cluster's per-DB restic dump (offsite).
