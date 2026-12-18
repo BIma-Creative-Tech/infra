@@ -16,7 +16,7 @@ RESTIC_HOST_TAG="${RESTIC_HOST_TAG:-$(hostname -s)}"
 # Volume filestore Odoo per pool (isi `filestore/` saja; sessions/ tidak di-backup).
 # Pool/dedicated baru: tambahkan nama volumenya di sini.
 # shellcheck disable=SC2034  # dipakai backup.sh / restore-test.sh
-FILESTORE_VOLUMES=(odoo_pool_a_data odoo_staging_data)
+FILESTORE_VOLUMES=(odoo_pool_a_data odoo_staging_data odoo20_pool_a_data odoo20_staging_data)
 # Volume media aplikasi non-Odoo: di-backup SELURUH root volume (tanpa subdir `filestore/`).
 # ProyekKas client DRMS (ADR ProyekKas 0004 §6): upload Payload di /data/media (prod + staging).
 # Dibaca backup.sh (snapshot `files`, setelah dump DB); volume yang belum ada dilewati (log info).

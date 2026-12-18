@@ -231,7 +231,7 @@ if [[ $DISABLE -eq 0 ]]; then
       fetch_secret
     fi
     if [[ -n "$KC_SECRET" ]]; then
-      [[ -d "$POOL_DIR/secrets" ]] || die "$POOL_DIR/secrets tidak ada — jalankan odoo-pool-bootstrap.sh"
+      [[ -d "$POOL_SECRETS_DIR" ]] || die "$POOL_SECRETS_DIR tidak ada — jalankan odoo-pool-bootstrap.sh"
       if [[ "$(file_meta "$SECRET_DIR")" != "750 0:${ODOO_GID}" ]]; then
         change "dir ${SECRET_DIR}: 0750 root:${ODOO_GID} (sekarang: $(file_meta "$SECRET_DIR" | grep . || echo 'tidak ada'))" \
           && install -d -m 0750 -o root -g "$ODOO_GID" "$SECRET_DIR"

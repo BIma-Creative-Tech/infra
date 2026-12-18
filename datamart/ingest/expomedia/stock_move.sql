@@ -6,6 +6,7 @@ SELECT sm.id, sm.picking_id, sm.production_id, sm.raw_material_production_id, sm
 FROM stock_move sm
 LEFT JOIN product_product pp ON pp.id = sm.product_id
 LEFT JOIN product_template pt ON pt.id = pp.product_tmpl_id
-LEFT JOIN uom_uom u ON u.id = sm.product_uom
+-- Odoo 19 product_uom, Odoo 20 uom_id → to_jsonb agar satu query jalan di keduanya (P6 2026-12-18)
+LEFT JOIN uom_uom u ON u.id = coalesce((to_jsonb(sm)->>'uom_id')::int, (to_jsonb(sm)->>'product_uom')::int)
 WHERE sm.state <> 'cancel'
   AND (sm.picking_id IS NOT NULL OR sm.production_id IS NOT NULL OR sm.raw_material_production_id IS NOT NULL)
