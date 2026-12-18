@@ -4,9 +4,11 @@
 # scripts/provision-odoo-db.sh, scripts/render-client-route.sh. Satu sumber kebenaran.
 #
 #   env tenant  → pool      container      role Postgres   domain default
-#   prod, demo  → pool-a    odoo-pool-a    odoo_pool_a     <slug>.erp.bimacreative.tech (prod)
+#   prod, demo  → pool-a20  odoo20-pool-a  odoo_pool_a     <slug>.erp.bimacreative.tech (prod)   [Odoo 20]
+#                 (pool-a   odoo-pool-a    — Odoo 19, only with ODOO_POOL=pool-a: rollback)
 #                                                          demo: --host wajib (tanpa default)
-#   staging     → staging   odoo-staging   odoo_staging    <slug>.staging.bimacreative.tech
+#   staging     → staging   odoo-staging   odoo_staging    <slug>.staging.bimacreative.tech       [Odoo 19]
+#                 (staging20 odoo20-staging — Odoo 20, ODOO_POOL=staging20)
 #
 # Tidak ada secret di file ini.
 
@@ -28,38 +30,39 @@ FQDN_RE='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$'
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
-# pool_for_env <env> → set POOL, POOL_DIR, POOL_CONTAINER, POOL_PGUSER, POOL_PG_VAR, POOL_DOMAIN
+# pool_for_env <env> → set POOL, POOL_DIR, POOL_CONTAINER, POOL_PGUSER, POOL_PG_VAR, POOL_DOMAIN, POOL_SECRETS_DIR
+# PLAN P6 (2026-12-18): prod/demo tenants run on the Odoo 20 pool `pool-a20` (odoo/pool-a20, container odoo20-pool-a),
+# which shares role, subnet, domain and secrets with the 19 pool `pool-a`. The 19 pool is only selected explicitly
+# with ODOO_POOL=pool-a (rollback of a tenant; it holds no tenant after the cutover). Staging: the 19 pool by default,
+# ODOO_POOL=staging20 for the Odoo 20 staging pool.
 pool_for_env() {
   case "$1" in
     prod|demo)
-      POOL=pool-a; POOL_DIR="$INFRA_DIR/odoo/pool-a"; POOL_CONTAINER=odoo-pool-a
+      POOL_DIR="$INFRA_DIR/odoo/pool-a"
       POOL_PGUSER=odoo_pool_a; POOL_PG_VAR=PG_ODOO_POOL_A_PASSWORD
-      POOL_DOMAIN="erp.$PLATFORM_DOMAIN" ;;
+      POOL_DOMAIN="erp.$PLATFORM_DOMAIN"
+      POOL_SECRETS_DIR="$POOL_DIR/secrets"
+      case "${ODOO_POOL:-pool-a20}" in
+        pool-a20) POOL=pool-a20; POOL_DIR="$INFRA_DIR/odoo/pool-a20"; POOL_CONTAINER=odoo20-pool-a ;;
+        pool-a) POOL=pool-a; POOL_CONTAINER=odoo-pool-a ;;
+        *) die "ODOO_POOL=${ODOO_POOL} tidak cocok dengan env $1 (pool-a20|pool-a)" ;;
+      esac ;;
     staging)
-      POOL=staging; POOL_DIR="$INFRA_DIR/staging/odoo"; POOL_CONTAINER=odoo-staging
       POOL_PGUSER=odoo_staging; POOL_PG_VAR=PG_ODOO_STAGING_PASSWORD
-      POOL_DOMAIN="staging.$PLATFORM_DOMAIN" ;;
+      POOL_DOMAIN="staging.$PLATFORM_DOMAIN"
+      case "${ODOO_POOL:-staging}" in
+        staging) POOL=staging; POOL_DIR="$INFRA_DIR/staging/odoo"; POOL_CONTAINER=odoo-staging ;;
+        staging20) POOL=staging20; POOL_DIR="$INFRA_DIR/staging/odoo20"; POOL_CONTAINER=odoo20-staging ;;
+        *) die "ODOO_POOL=${ODOO_POOL} tidak cocok dengan env $1 (staging|staging20)" ;;
+      esac
+      POOL_SECRETS_DIR="$POOL_DIR/secrets" ;;
     *) die "env tidak dikenal: $1" ;;
   esac
-  # PLAN P5: Odoo 20 staging pool, parallel to the 19 one. Same role/subnet/domain (DB names *_staging, pg_hba),
-  # selected with ODOO_POOL=staging20 (scripts default to the 19 pool).
-  # Secrets (tenant admin password, OIDC client secret) live in $POOL_SECRETS_DIR (default $POOL_DIR/secrets).
-  POOL_SECRETS_DIR="$POOL_DIR/secrets"
-  if [[ "$1" == staging && "${ODOO_POOL:-}" == staging20 ]]; then
-    POOL=staging20; POOL_DIR="$INFRA_DIR/staging/odoo20"; POOL_CONTAINER=odoo20-staging; POOL_SECRETS_DIR="$POOL_DIR/secrets"
-  # PLAN P6: Odoo 20 prod pool. Same role/subnet as pool-a AND pool-a's secrets (a migrated tenant keeps its DB name
-  # and KC client), selected with ODOO_POOL=pool-a20.
-  elif [[ "$1" == prod && "${ODOO_POOL:-}" == pool-a20 ]]; then
-    POOL=pool-a20; POOL_DIR="$INFRA_DIR/odoo/pool-a20"; POOL_CONTAINER=odoo20-pool-a
-  elif [[ -n "${ODOO_POOL:-}" && "${ODOO_POOL}" != "$POOL" ]]; then
-    die "ODOO_POOL=${ODOO_POOL} tidak cocok dengan env $1 (pool ${POOL})"
-  fi
 }
-
 # pool_by_name <pool-a|pool-a20|staging|staging20> → sama dengan pool_for_env
 pool_by_name() {
   case "$1" in
-    pool-a) pool_for_env prod ;;
+    pool-a) ODOO_POOL=pool-a pool_for_env prod ;;
     staging) pool_for_env staging ;;
     staging20) ODOO_POOL=staging20 pool_for_env staging ;;
     pool-a20) ODOO_POOL=pool-a20 pool_for_env prod ;;

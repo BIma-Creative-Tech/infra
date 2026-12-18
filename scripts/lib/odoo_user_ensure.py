@@ -223,6 +223,13 @@ def ensure(params):
             _out('INFO: res.users tidak ada dan active=false — tidak ada yang dibuat/dinonaktifkan')
             return None, 0, 0
         commands, labels = _group_commands(None, params['role'])
+        # Odoo 20: groups every new internal user gets (base.default_user_group, e.g. Time Off: Employee). An explicit
+        # group_ids on create skips them, so add them here (new users only; existing users are not touched).
+        default = env.ref('base.default_user_group', raise_if_not_found=False)
+        if default:
+            extra = default.implied_ids - env.ref('base.group_user')
+            commands += [Command.link(g.id) for g in extra]
+            labels += [f'+{g.get_external_id().get(g.id) or g.id}' for g in extra]
         vals = {
             'name': params['name'] or params['email'],
             'login': params['login'],
@@ -279,21 +286,21 @@ def main():
         user, created, changed = ensure(params)
     except EnsureError as e:
         env.cr.rollback()
-        env.registry.reset_changes()
+        getattr(env.registry, 'reset_changes', lambda: None)()  # Odoo 19; 20 resets on rollback
         _out(f'ERROR: {e}')
         sys.exit(e.code)
     except Exception:
         env.cr.rollback()
-        env.registry.reset_changes()
+        getattr(env.registry, 'reset_changes', lambda: None)()  # Odoo 19; 20 resets on rollback
         _out('ERROR: kegagalan tak terduga (lihat traceback di stderr)')
         raise
     if params['dry_run']:
         env.cr.rollback()
-        env.registry.reset_changes()
+        getattr(env.registry, 'reset_changes', lambda: None)()  # Odoo 19; 20 resets on rollback
     else:
         env.cr.commit()
         # Beri tahu worker pool lain: ormcache grup/session token di proses ini sudah dibersihkan oleh write().
-        env.registry.signal_changes()
+        getattr(env.registry, 'signal_changes', lambda: None)()  # Odoo 19; 20 signals on commit
     _out(f'RESULT db={dbname} odoo_user={user.id if user else "-"} kc_user={params["kc_id"]} '
          f'created={created} changed={changed}')
 
