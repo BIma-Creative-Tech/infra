@@ -5,7 +5,10 @@ Fresh Odoo 20 DB + master-data import (OpenUpgrade 19→20 not usable, PLAN §3)
 secrets as `pool-a`; a migrated tenant keeps its DB name and Keycloak client.
 
 ## Before the window
-1. `odoo/pool-a20/odoo.conf` `dbfilter` lists the tenant DB; `docker compose up -d` in `odoo/pool-a20`.
+1. `odoo/pool-a20/odoo.conf` `dbfilter` lists the tenant DB, then `docker compose up -d --force-recreate odoo` in
+   `odoo/pool-a20` and check `docker exec odoo20-pool-a grep ^dbfilter /etc/odoo/odoo.conf`. `odoo.conf` is a
+   single-file bind mount: a git checkout writes a new inode that a running container does not see, and Odoo reads
+   the file only at start. A plain `docker compose up -d` leaves the container alone (no compose change).
 2. Data repo `odoo-data-expomedia` on the branch with the 20 tooling; `tools/export-users-19.sh <db>` works.
 
 ## Window (expomedia ≈ 15 min)
@@ -17,7 +20,7 @@ secrets as `pool-a`; a migrated tenant keeps its DB name and Keycloak client.
 | 4 | new DB + modules | `ODOO_POOL=pool-a20 scripts/provision-odoo-db.sh expomedia prod --host erp.expomedia.id`, then `odoo -i <odoo-image tools/modules-pool.txt> --without-demo --stop-after-init` |
 | 5 | data | `run-parity.sh <pool> expomedia_prod expomedia_prod_v19` → `run-import.sh` → `configure_standard` → `run-copy-users.sh` (export from `_v19`) → trust_banks / set_avco / fix_track_inventory → parity |
 | 6 | SSO + tenant check | `ODOO_POOL=pool-a20 scripts/provision-odoo-sso.sh expomedia prod`, `scripts/odoo-tenant-config.sh expomedia prod --tenant-check strict` |
-| 7 | restart pool, checks | `docker restart odoo20-pool-a`; checklist §10.5 (login, SSO, PDF, websocket, mail queue, cron) |
+| 7 | restart pool, checks | `docker compose up -d --force-recreate odoo` in `odoo/pool-a20`; checklist §10.5 (login, SSO, PDF, websocket, mail queue, cron) on **every** host the pool serves, not only the migrated one |
 
 Mail: every `res.users` write containing `login` mails "Security Update" — the 20 tooling only writes changed
 login/email; check `mail_mail` before the first cron run.
@@ -27,12 +30,15 @@ DB their role owns and would log a pg_hba failure every minute for the renamed D
 `*_prod|*_demo`); this also makes the parked DB unreachable from Odoo.
 
 Never re-create a DB under a name a running pool has already loaded without restarting that pool (cron worker
-keeps the old registry/caches) — restart is a prod container action: the owner runs `docker restart odoo20-pool-a`.
+keeps the old registry/caches) — recreate is a prod container action: the owner runs it or asks Claude explicitly.
+
+Route switch last: never point a host at `odoo20-pool-a` before the running container's `dbfilter` admits its DB.
+Otherwise `/web/login` answers 303 → `/web/database/selector`, which the route sends to `deny-sink` (no login).
 
 ## Rollback
 `ALTER DATABASE expomedia_prod RENAME TO expomedia_prod_v20_failed; ALTER DATABASE expomedia_prod_v19 RENAME TO
 expomedia_prod; ALTER DATABASE expomedia_prod OWNER TO odoo_pool_a;` then `scripts/render-client-route.sh expomedia prod --host erp.expomedia.id` (pool-a). The 19 pool
-never stopped serving bct/demo; the 19 filestore stayed in `odoo_pool_a_data`.
+kept its filestore in `odoo_pool_a_data`; bct/demo roll back the same way with their own DB names and hosts.
 
 ## expomedia, 2026-12-18 (done)
 Window 07:25–08:45 WIB. Backups `/opt/infra/backups/odoo/expomedia_prod-20261218-072458-pre-odoo20-{cutover.dump,filestore.tgz}`.
@@ -40,6 +46,14 @@ First attempt parked as `expomedia_prod_v20_try1` (parity could not reach `_v19`
 second run clean: id_psak/IDR/Asia/Jakarta, 10 journals, product taxes = 19, 20 users (3 SSO-linked), mail queue 0,
 §10.5 OK (login 200, SSO 303 → realm platform, db manager 403, websocket 101, SO PDF, attachments), datamart ok.
 
+## bct + demo, 2026-12-18 (done, with an outage)
+Data/route PRs #118–#120 (routes rendered 09:32 WIB). `odoo20-pool-a` had been started at 09:04 with
+`dbfilter = ^(expomedia_prod)$`; #118 widened it to `^[a-z0-9_]+_(prod|demo)$` at 09:13 but the container was not
+recreated. Result: `bct.erp.bimacreative.tech` and `demo.erp.bimacreative.tech` redirected every login to the denied
+DB selector from 09:32 to 23:53 WIB (~14 h); crons kept running (they do not use the HTTP dbfilter). Fixed by
+`docker compose up -d --force-recreate odoo`; afterwards all three hosts `/web/login` 200, SSO 303 → realm platform.
+Hence the "route switch last" rule and the per-host check in step 7.
+
 ## After ≥ 7 days stable (P7)
-Drop `expomedia_prod_v19` and `expomedia_prod_v20_try1` (after a final dump), remove
-`odoo_pool_a_data:/filestore/expomedia_prod`.
+Drop `expomedia_prod_v19`, `expomedia_prod_v20_try1`, `bct_prod_v19` and `demo_demo_v19` (after a final dump each),
+remove their filestores from `odoo_pool_a_data`.
