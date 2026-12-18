@@ -6,5 +6,6 @@ SELECT pol.id, pol.order_id, pol.sequence, pp.default_code, coalesce(pt.name->>'
 FROM purchase_order_line pol
 LEFT JOIN product_product pp ON pp.id = pol.product_id
 LEFT JOIN product_template pt ON pt.id = pp.product_tmpl_id
-LEFT JOIN uom_uom u ON u.id = pol.product_uom_id
+-- Odoo 19 product_uom_id, Odoo 20 uom_id → to_jsonb agar satu query jalan di keduanya (P6 2026-12-18)
+LEFT JOIN uom_uom u ON u.id = coalesce((to_jsonb(pol)->>'uom_id')::int, (to_jsonb(pol)->>'product_uom_id')::int)
 WHERE pol.display_type IS NULL

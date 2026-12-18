@@ -25,6 +25,15 @@ http:
       loadBalancer:
         servers:
           - url: "http://odoo-staging:8072"
+    # PLAN P6: Odoo 20 prod pool (odoo/pool-a20), same edge network odoo-edge as pool-a.
+    odoo20-pool-a-http:
+      loadBalancer:
+        servers:
+          - url: "http://odoo20-pool-a:8069"
+    odoo20-pool-a-ws:
+      loadBalancer:
+        servers:
+          - url: "http://odoo20-pool-a:8072"
     # PLAN P5: Odoo 20 staging pool (staging/odoo20), same edge network odoo-edge-stg.
     odoo20-staging-http:
       loadBalancer:

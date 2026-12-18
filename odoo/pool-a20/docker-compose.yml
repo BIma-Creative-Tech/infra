@@ -1,0 +1,69 @@
+# PLAN P6 — Odoo CE 20.0 prod pool, takes over tenants from odoo-pool-a (19) one by one (expomedia first, 2026-12-18).
+# Platform blueprint §1.2/§1.4: addons baked into the image (odoo-image addons.lock), no addons/pylib mounts.
+# Same Postgres role/subnet/edge as pool-a: env_file and OIDC secret dir are pool-a's own (no new secrets; the KC
+# client and DB name of a migrated tenant stay the same, e.g. odoo-expomedia-prod / expomedia_prod).
+# The 19 DB of a migrated tenant is renamed <db>_v19 and kept (rollback: rename back + render route to pool-a).
+# Scripts: ODOO_POOL=pool-a20 scripts/provision-odoo-db.sh|provision-odoo-sso.sh|render-client-route.sh <slug> prod.
+name: odoo20-pool-a
+
+services:
+  odoo:
+    # odoo-image main 5e6d5421a9c7 = odoo:20.0-20261215 + shared 25b3810 + athera d50efc6 + expomedia 33cd279.
+    image: ghcr.io/bima-creative-tech/odoo-pool:20.0-sha-5e6d5421a9c7@sha256:d719d9bf94388ee2a2454263adecc9aff3d9e25b3170a3145ac1378f84213fd4
+    container_name: odoo20-pool-a
+    hostname: odoo20-pool-a
+    restart: unless-stopped
+    user: "100:101"
+    env_file:
+      - ../pool-a/.env   # PGHOST/PGPORT/PGUSER/PGPASSWORD + ODOO_ADMIN_PASSWD — pool-a's (600, not in git)
+    environment:
+      SH_OIDC_SECRET_DIR: /run/sh-oidc
+      SH_OIDC_TRUSTED_ISSUERS: https://auth.bimacreative.tech/realms/platform
+      # sh_dbfilter_header: X-Sh-Odoo-Db only trusted from the odoo-edge subnet (traefik), as pool-a.
+      SH_DBFILTER_TRUSTED_PROXIES: "10.100.3.0/24"
+    command: ["odoo"]
+    volumes:
+      - ./odoo.conf:/etc/odoo/odoo.conf:ro
+      - filestore:/var/lib/odoo
+      - type: bind
+        source: ../pool-a/secrets/oidc
+        target: /run/sh-oidc
+        read_only: true
+        bind:
+          create_host_path: false
+    read_only: true
+    tmpfs:
+      - /tmp:uid=100,gid=101,mode=1777,size=512m
+    networks:
+      - db-odoo-pool-a   # → postgres:5432 (10.100.21.0/24; pg_hba role odoo_pool_a)
+      - odoo-edge        # Traefik → :8069/:8072 + OIDC egress (10.100.3.0/24)
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8069/web/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    # One tenant (expomedia, ~20 users) at first; pool-a keeps 3.25 GiB for bct/demo until they move.
+    mem_limit: 2560m
+    cpus: 1.5
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  filestore:
+    name: odoo20_pool_a_data
+
+networks:
+  db-odoo-pool-a:
+    external: true
+    name: db-odoo-pool-a
+  odoo-edge:
+    external: true
+    name: odoo-edge

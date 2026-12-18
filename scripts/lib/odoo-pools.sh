@@ -43,20 +43,27 @@ pool_for_env() {
   esac
   # PLAN P5: Odoo 20 staging pool, parallel to the 19 one. Same role/subnet/domain (DB names *_staging, pg_hba),
   # selected with ODOO_POOL=staging20 (scripts default to the 19 pool).
+  # Secrets (tenant admin password, OIDC client secret) live in $POOL_SECRETS_DIR (default $POOL_DIR/secrets).
+  POOL_SECRETS_DIR="$POOL_DIR/secrets"
   if [[ "$1" == staging && "${ODOO_POOL:-}" == staging20 ]]; then
-    POOL=staging20; POOL_DIR="$INFRA_DIR/staging/odoo20"; POOL_CONTAINER=odoo20-staging
+    POOL=staging20; POOL_DIR="$INFRA_DIR/staging/odoo20"; POOL_CONTAINER=odoo20-staging; POOL_SECRETS_DIR="$POOL_DIR/secrets"
+  # PLAN P6: Odoo 20 prod pool. Same role/subnet as pool-a AND pool-a's secrets (a migrated tenant keeps its DB name
+  # and KC client), selected with ODOO_POOL=pool-a20.
+  elif [[ "$1" == prod && "${ODOO_POOL:-}" == pool-a20 ]]; then
+    POOL=pool-a20; POOL_DIR="$INFRA_DIR/odoo/pool-a20"; POOL_CONTAINER=odoo20-pool-a
   elif [[ -n "${ODOO_POOL:-}" && "${ODOO_POOL}" != "$POOL" ]]; then
     die "ODOO_POOL=${ODOO_POOL} tidak cocok dengan env $1 (pool ${POOL})"
   fi
 }
 
-# pool_by_name <pool-a|staging|staging20> → sama dengan pool_for_env
+# pool_by_name <pool-a|pool-a20|staging|staging20> → sama dengan pool_for_env
 pool_by_name() {
   case "$1" in
     pool-a) pool_for_env prod ;;
     staging) pool_for_env staging ;;
     staging20) ODOO_POOL=staging20 pool_for_env staging ;;
-    *) die "pool tidak dikenal: $1 (pool-a|staging|staging20)" ;;
+    pool-a20) ODOO_POOL=pool-a20 pool_for_env prod ;;
+    *) die "pool tidak dikenal: $1 (pool-a|pool-a20|staging|staging20)" ;;
   esac
 }
 
@@ -88,10 +95,10 @@ validate_host() {
 
 # Direktori secret client OIDC per DB (plan 04, ADR 0008 #4): host <pool>/secrets/oidc (0750 root:$ODOO_GID)
 # di-mount ro ke container sebagai $SH_OIDC_SECRET_DIR (compose). File: <db>, 0440 root:$ODOO_GID, tanpa newline.
-oidc_secret_dir() { echo "$POOL_DIR/secrets/oidc"; }
+oidc_secret_dir() { echo "$POOL_SECRETS_DIR/oidc"; }
 
 # Nama file secret password admin tenant (600 root, di luar git).
-tenant_secret_file() { echo "$POOL_DIR/secrets/tenants/${DB_NAME}.admin-password"; }
+tenant_secret_file() { echo "$POOL_SECRETS_DIR/tenants/${DB_NAME}.admin-password"; }
 
 container_running() {
   [[ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" == "true" ]]

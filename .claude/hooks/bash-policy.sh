@@ -39,12 +39,12 @@ C=$(printf '%s' "$CMD" | tr '\n' ' ' | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $/
 # ----------------------------------------------------------------------------
 # Peta lingkungan (sumber: vps-audit 2026-10-02, docker compose ls)
 # ----------------------------------------------------------------------------
-PROD_CONTAINERS='traefik|postgres|keycloak|mailserver|webmail|odoo-pool-a|control-plane|control-plane-worker|web-expomedia-prod|web-bct-prod|drms-pk-web|drms-pk-worker|crowdsec|grafana|prometheus|loki|alloy|uptime-kuma|umami|node-exporter'
+PROD_CONTAINERS='traefik|postgres|keycloak|mailserver|webmail|odoo-pool-a|odoo20-pool-a|control-plane|control-plane-worker|web-expomedia-prod|web-bct-prod|drms-pk-web|drms-pk-worker|crowdsec|grafana|prometheus|loki|alloy|uptime-kuma|umami|node-exporter'
 STAGING_CONTAINERS='odoo-staging|control-plane-staging|control-plane-staging-worker|drms-pk-stg|drms-pk-stg-worker|web-[a-z0-9-]+-staging'
-PROD_DBS='expomedia_prod|control_plane|keycloak|pk_drms|datamart|umami'
+PROD_DBS='expomedia_prod|expomedia_prod_v19|control_plane|keycloak|pk_drms|datamart|umami'
 STAGING_DBS='[a-z0-9_]+_staging|[a-z0-9_]+_demo|demo_[a-z0-9_]+|ssotest_[a-z0-9_]+|pk_drms_stg'
 # Direktori compose PROD = semua di /opt/infra kecuali staging/
-PROD_DIR_RE='^/opt/infra/(traefik|postgres|identity|mail|webmail|odoo/pool-a|web|security|observability|analytics|datamart)(/|$)'
+PROD_DIR_RE='^/opt/infra/(traefik|postgres|identity|mail|webmail|odoo/pool-a|odoo/pool-a20|web|security|observability|analytics|datamart)(/|$)'
 STAGING_DIR_RE='^/opt/infra/staging/'
 # Lokasi kritis untuk rm -r / find -delete
 CRIT_RE='(/opt/infra|/opt/src|/var/lib/docker|/var/lib/infra-jobs|/var/mail|/var/log/mailserver|/etc)(/|[ ;&|]|$)'
