@@ -1,10 +1,10 @@
 # DIRENDER OTOMATIS oleh scripts/render-client-route.sh dari templates/traefik-client.yml — jangan edit manual.
-# Tenant: slug=expomedia env=prod db=expomedia_prod pool=odoo-pool-a (dirender oleh render-client-route.sh)
+# Tenant: slug=expomedia env=prod db=expomedia_prod pool=odoo20-pool-a (dirender oleh render-client-route.sh)
 #
 # Urutan middleware (router ke Odoo): crowdsec (paling depan) [→ ipallowlist-admin] → odoo-security-headers →
 # ratelimit-default [→ ratelimit-login | ratelimit-oidc] → strip-odoo-db-headers → odoo-expomedia-prod-db (set header eksak).
 # Router deny (odoo-expomedia-prod-dbmanager-deny): crowdsec → deny-all → deny-sink.
-# Service: odoo-pool-a-http (:8069) / odoo-pool-a-ws (:8072), didefinisikan di dynamic/platform/odoo-pools.yml.
+# Service: odoo20-pool-a-http (:8069) / odoo20-pool-a-ws (:8072), didefinisikan di dynamic/platform/odoo-pools.yml.
 http:
   routers:
     # Database manager/selector (/web/database*): TIDAK PERNAH lewat :443 publik (H5b, 2026-09-23).
@@ -29,7 +29,7 @@ http:
       rule: "Host(`erp.expomedia.id`) && PathPrefix(`/web/database`)"
       priority: 300
       middlewares: [crowdsec, ipallowlist-admin, odoo-security-headers, ratelimit-default, strip-odoo-db-headers, odoo-expomedia-prod-db]
-      service: odoo-pool-a-http
+      service: odoo20-pool-a-http
       tls:
         certResolver: le-http
     # Websocket/bus → gevent :8072. Header DB yang sama dengan router utama.
@@ -38,7 +38,7 @@ http:
       rule: "Host(`erp.expomedia.id`) && PathPrefix(`/websocket`)"
       priority: 200
       middlewares: [crowdsec, odoo-security-headers, ratelimit-default, strip-odoo-db-headers, odoo-expomedia-prod-db]
-      service: odoo-pool-a-ws
+      service: odoo20-pool-a-ws
       tls:
         certResolver: le-http
     # Endpoint autentikasi (form login, JSON-RPC session/authenticate, reset password, signup).
@@ -47,7 +47,7 @@ http:
       rule: "Host(`erp.expomedia.id`) && (Path(`/web/login`) || Path(`/web/session/authenticate`) || PathPrefix(`/web/reset_password`) || PathPrefix(`/web/signup`))"
       priority: 200
       middlewares: [crowdsec, odoo-security-headers, ratelimit-default, ratelimit-login, strip-odoo-db-headers, odoo-expomedia-prod-db]
-      service: odoo-pool-a-http
+      service: odoo20-pool-a-http
       tls:
         certResolver: le-http
     # SSO sh_auth_oidc (plan 04 S3, F9/AC-S7): /sh_auth_oidc/authorize (303 → Keycloak) & /sh_auth_oidc/callback
@@ -58,7 +58,7 @@ http:
       rule: "Host(`erp.expomedia.id`) && PathPrefix(`/sh_auth_oidc/`)"
       priority: 200
       middlewares: [crowdsec, odoo-security-headers, ratelimit-default, ratelimit-oidc, strip-odoo-db-headers, odoo-expomedia-prod-db]
-      service: odoo-pool-a-http
+      service: odoo20-pool-a-http
       tls:
         certResolver: le-http
     odoo-expomedia-prod:
@@ -66,7 +66,7 @@ http:
       rule: "Host(`erp.expomedia.id`)"
       priority: 100
       middlewares: [crowdsec, odoo-security-headers, ratelimit-default, strip-odoo-db-headers, odoo-expomedia-prod-db]
-      service: odoo-pool-a-http
+      service: odoo20-pool-a-http
       tls:
         certResolver: le-http
 
