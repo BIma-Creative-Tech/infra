@@ -176,22 +176,25 @@ else
   # Semua nilai lolos regex (slug, enum plan, angka, FQDN platform) → aman sebagai literal Python.
   out="$(odoo_cli shell --log-level=warn 2>&1 <<PY
 ICP = env['ir.config_parameter'].sudo()
+# Odoo 20 removed get_param/set_param (typed get_str/set_str…; values are stored as text either way).
+icp_get = ICP.get_param if hasattr(type(ICP), 'get_param') else (lambda k: ICP.get_str(k) or False)
+icp_set = ICP.set_param if hasattr(type(ICP), 'set_param') else ICP.set_str
 want = {${want}}
 dry = ${DRY} == 1
 n = 0
 for key, value in want.items():
     key = 'sh_bct_tenant_agent.' + key
-    cur = ICP.get_param(key) or ''
+    cur = icp_get(key) or ''
     if cur != value:
         n += 1
         print('CFG_CHANGE %s: %s -> %s' % (key, cur or '-', value or '-'))
         if not dry:
-            ICP.set_param(key, value)
+            icp_set(key, value)
 if dry or not n:
     env.cr.rollback()
 else:
     env.cr.commit()
-    env.registry.signal_changes()
+    getattr(env.registry, 'signal_changes', lambda: None)()  # Odoo 19; 20 signals on commit
 print('CFG_RESULT changed=%d' % n)
 PY
 )" || { echo "$out" | tail -n 30 >&2; die "odoo shell gagal"; }

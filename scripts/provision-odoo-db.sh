@@ -4,7 +4,7 @@
 #   scripts/provision-odoo-db.sh <slug> <prod|demo|staging> [--host <fqdn>]
 #
 #   slug  ^[a-z0-9-]{3,30}$  → DB `<slug dengan '-'→'_'>_<env>` (mis. acme-co prod → acme_co_prod)
-#   env   prod|demo → pool-a (odoo-pool-a) · staging → pool staging (odoo-staging)
+#   env   prod|demo → pool-a20 (odoo20-pool-a, Odoo 20) · staging → pool staging (odoo-staging); see lib/odoo-pools.sh
 #   host  default prod `<slug>.erp.bimacreative.tech`, staging `<slug>.staging.bimacreative.tech`;
 #         demo WAJIB --host. Dipakai untuk web.base.url (+ freeze).
 #
