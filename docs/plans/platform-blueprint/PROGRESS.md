@@ -172,3 +172,8 @@
 - Rollback: revert #111, `docker compose --profile own-db up -d postgres` (volume pacetara_pgdata kept; writes made
   after the cutover would be lost). Final dump `/root/pg-cluster-backup/pacetara-final-*.dump`.
 - pacetara DB now also in the cluster's per-DB restic dump (offsite).
+
+## P7 — old Odoo 19 databases (2026-12-19)
+- Dropped `expomedia_prod_v19`, `expomedia_prod_v20_try1`, `bct_prod_v19`, `demo_demo_v19` after final dumps in
+  `/root/p7-final-20261219/`; old filestores removed from `odoo_pool_a_data`. Details: `docs/03-operations/odoo20-cutover.md`.
+- Open: stop `odoo-pool-a` (unrouted); migrate staging hosts off `odoo-staging` (Odoo 19) before retiring it.

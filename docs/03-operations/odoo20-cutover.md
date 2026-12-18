@@ -57,3 +57,11 @@ Hence the "route switch last" rule and the per-host check in step 7.
 ## After ≥ 7 days stable (P7)
 Drop `expomedia_prod_v19`, `expomedia_prod_v20_try1`, `bct_prod_v19` and `demo_demo_v19` (after a final dump each),
 remove their filestores from `odoo_pool_a_data`.
+
+Done 2026-12-19 ~06:15 WIB, owner decision to drop early (day 1 after the bct/demo cutover instead of day 7).
+Final dumps (`pg_dump -Fc`, TOC verified) + `odoo_pool_a_data` filestore tarball + `SHA256SUMS` in
+`/root/p7-final-20261219/` on the VPS. `expomedia_prod_v20_try1` had `datallowconn = false`; it was allowed only for
+the dump and locked again before the drop. Filestores `bct_prod`, `demo_demo`, `expomedia_prod` removed from
+`odoo_pool_a_data` (the Odoo 20 pool uses `odoo20_pool_a_data`). Rollback to Odoo 19 = `pg_restore` from those dumps.
+Still open: stop/remove the Odoo 19 `odoo-pool-a` container (no Traefik router uses `odoo-pool-a-*` any more);
+`odoo-staging` (Odoo 19) still serves expomedia-erp.staging, demo-erp.expomedia.id and demo.staging → move first.
