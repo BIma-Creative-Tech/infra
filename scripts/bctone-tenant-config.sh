@@ -97,7 +97,9 @@ module_version() {
   [[ $DB_EXISTS -eq 1 ]] || return 0
   pgq "SELECT coalesce(latest_version, '') FROM ir_module_module WHERE name = '${MODULE}' AND state = 'installed'" "$DB_NAME"
 }
-avail="$(docker exec "$POOL_CONTAINER" sh -c "test -f /mnt/extra-addons/shared/${MODULE}/__manifest__.py && echo yes" || true)"
+# 19 pools mount addons at /mnt/extra-addons, the Odoo 20 image bakes them into /opt/odoo/addons.
+avail="$(docker exec "$POOL_CONTAINER" sh -c "test -f /mnt/extra-addons/shared/${MODULE}/__manifest__.py \
+  || test -f /opt/odoo/addons/shared/${MODULE}/__manifest__.py && echo yes" || true)"
 ver="$(module_version)"
 if [[ $ENABLE -eq 1 ]]; then
   if [[ -z "$ver" ]]; then
