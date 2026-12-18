@@ -135,7 +135,8 @@ if dry or not n:
     env.cr.rollback()
 else:
     env.cr.commit()
-    env.registry.signal_changes()
+    # Odoo 19: signal explicitly; Odoo 20 signals on commit (no public signal_changes).
+    getattr(env.registry, "signal_changes", lambda: None)()
 print('CFG_RESULT changed=%d' % n)
 PY
 )" || { echo "$out" | tail -n 30 >&2; die "odoo shell gagal"; }
