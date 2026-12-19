@@ -21,7 +21,7 @@ perubahan → satu verifikasi dengan bukti perintah nyata.
   `changed=0`.
 - **Docker Compose per stack**, sesuai `CLAUDE.md` §3.5 dan struktur direktori §3.1
   (`traefik/`, `security/crowdsec/`, `postgres/`, `identity/keycloak/`, `mail/`,
-  `observability/`, `odoo/pool-a/` bagian infra, `scripts/`, `templates/`). Setiap service:
+  `observability/`, `odoo/pool-a20/` + `staging/odoo20/` bagian infra, `scripts/`, `templates/`). Setiap service:
   `restart: unless-stopped`, `mem_limit`/`cpus` (ambil dari `docs/adr/0004-capacity.md`,
   revisi dengan `docker stats` nyata setelah bring-up), `healthcheck`, logging json-file
   `max-size 10m, max-file 3`, `cap_drop: [ALL]` + `cap_add` minimal, `security_opt:

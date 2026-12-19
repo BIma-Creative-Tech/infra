@@ -88,4 +88,7 @@ Plan `docs/plans/platform-blueprint/PLAN-staging-odoo20.md`. S0 #123: `odoo20-st
   `odoo-pool-a-*`/`odoo-staging-*` and the 19 options of `ODOO_POOL` removed; net-matrix and cpu_priority now name
   the 20 containers. `odoo/pool-a/` stays: pool-a20 uses its `.env` and `secrets/oidc`. Rollback to 19 is no
   longer possible.
+- Same day (PR "remove Odoo 19 stacks"): 19 stack files removed from git (compose, odoo.conf, the 6 addons
+  submodules, `.gitmodules`); healthcheck now checks `odoo/pool-a20` + `staging/odoo20`. `odoo/pool-a/.env.example` +
+  `.gitignore` stay. Untracked leftovers on disk: `odoo/pool-a/pylib`, `staging/odoo/{.env,secrets,pylib}`.
 - Note for check scripts: on 20 `ir.attachment.raw` returns a `LocalBinaryFile`, and `create({'datas': …})` asserts; use `raw`.

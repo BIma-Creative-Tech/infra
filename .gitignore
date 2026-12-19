@@ -22,7 +22,7 @@ __pycache__/
 *.pyc
 
 # pylib Odoo (ADR 0015) — dibangun dari addons/platform/requirements.txt
-odoo/pool-a/pylib/
+odoo/pool-a/pylib/   # Odoo 19 leftovers (untracked on disk); drop these 2 lines once the dirs are deleted
 staging/odoo/pylib/
 
 # data mart (ADR 0016): paket dbt dibangun dari datamart/requirements.txt; config lokal
