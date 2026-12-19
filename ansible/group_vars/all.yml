@@ -187,8 +187,8 @@ healthcheck_stacks:
   - security/crowdsec
   - postgres
   - identity/keycloak
-  - odoo/pool-a
-  - staging/odoo
+  - odoo/pool-a20
+  - staging/odoo20
   - web/control-plane
   - staging/control-plane
   - mail
