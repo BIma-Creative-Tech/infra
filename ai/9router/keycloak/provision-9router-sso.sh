@@ -18,6 +18,7 @@ MODE="${1:-both}"
 INFRA_DIR=/opt/infra
 # shellcheck source=/dev/null
 . "$INFRA_DIR/scripts/lib/odoo-pools.sh"
+# shellcheck disable=SC2034 # read by keycloak-admin.sh (sourced below)
 KC_ADMIN_CLIENT=kc-realm-sync
 # shellcheck source=/dev/null
 . "$INFRA_DIR/scripts/lib/keycloak-admin.sh"
