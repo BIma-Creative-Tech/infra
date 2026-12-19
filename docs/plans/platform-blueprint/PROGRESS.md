@@ -177,3 +177,8 @@
 - Dropped `expomedia_prod_v19`, `expomedia_prod_v20_try1`, `bct_prod_v19`, `demo_demo_v19` after final dumps in
   `/root/p7-final-20261219/`; old filestores removed from `odoo_pool_a_data`. Details: `docs/03-operations/odoo20-cutover.md`.
 - Open: stop `odoo-pool-a` (unrouted); migrate staging hosts off `odoo-staging` (Odoo 19) before retiring it.
+
+## Staging → Odoo 20 (2026-12-19)
+- S0 #123 dbfilter; S1 expomedia_staging, S2 demo_staging fresh on `odoo20-staging`; S3 bcttest_staging dropped; staging
+  default pool → staging20. Details: `docs/03-operations/odoo20-cutover.md` §Staging. Open: stop `odoo-staging`, P7-style
+  cleanup ≥ 2026-12-26.
