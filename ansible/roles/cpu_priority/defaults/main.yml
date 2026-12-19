@@ -43,7 +43,6 @@ cpu_priority_prod:
 cpu_priority_staging:
   - drms-pk-stg
   - drms-pk-stg-worker
-  - erajaya-staging-web
   - web-expomedia-staging
   - web-bct-staging
   - web-starter-staging

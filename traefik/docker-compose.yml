@@ -76,9 +76,6 @@ services:
       analytics-edge: {}
       # ADR 0020: Mail MCP (mail-mcp:9557) HANYA di network ini. --internal → tanpa gateway. Live: bootstrap mail-mcp.
       mail-mcp-edge: {}
-      # erajaya-loyalty STAGING (erajaya-staging-web:3000) HANYA di network ini. --internal → tanpa gateway (proxy tetap
-      # gw_priority 1). Live: `docker network connect erajaya-edge-stg traefik`.
-      erajaya-edge-stg: {}
       # T14a: network internal (--internal, 10.100.5.0/24) — Prometheus scrape :8082. Internal network
       # tidak punya gateway → tidak memengaruhi pemilihan gateway (proxy tetap gw_priority 1).
       metrics: {}
@@ -169,7 +166,3 @@ networks:
     # Dibuat mail-mcp/scripts/bootstrap.sh: 10.100.44.0/24 --internal (ADR 0020) — anggota: traefik + mail-mcp saja.
     external: true
     name: mail-mcp-edge
-  erajaya-edge-stg:
-    # Dibuat scripts/bootstrap.sh: 10.100.19.0/24 --internal — anggota: traefik + erajaya-staging-web saja.
-    external: true
-    name: erajaya-edge-stg

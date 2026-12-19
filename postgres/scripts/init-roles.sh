@@ -24,13 +24,7 @@ APPS=(
   # Plan 11 / ADR 0013 — Umami web analytics. Role `umami` = OWNER DB (Umami menjalankan `prisma migrate deploy` sendiri
   # saat start: DDL + `CREATE EXTENSION pgcrypto` — trusted extension sejak PG13, boleh dibuat owner DB). Limit 10 → total 196.
   "umami:umami:PG_UMAMI_PASSWORD:10"
-  # erajaya-loyalty STAGING (Payload CMS 3; docs/runbooks/erajaya-loyalty-staging.md). Satu role = OWNER DB (pola umami):
-  # Payload menjalankan `prodMigrations` di DALAM container app saat start (tanpa container migrate terpisah) → role app
-  # butuh DDL. Nama DB berakhiran `_stg` (BUKAN `_staging`) → di luar regex pg_hba pool Odoo staging. Limit 10 = pool
-  # default node-postgres (max 10). Σ CONNECTION LIMIT 196 → 206 > 197 slot pakai (overcommit plafon, bukan reservasi;
-  # NYATA 28 koneksi saat penambahan) — max_connections dinaikkan pada recreate Postgres terjadwal berikutnya (runbook §Risiko).
-  "erajaya_loyalty_stg:erajaya_loyalty_stg:PG_ERAJAYA_LOYALTY_STG_PASSWORD:10"
-  # Dit. LED (Payload CMS 3; web/clients/ditled/README.md). Pola erajaya: satu role = OWNER DB, prodMigrations Payload
+  # Dit. LED (Payload CMS 3; web/clients/ditled/README.md). Pola umami: satu role = OWNER DB, prodMigrations Payload
   # berjalan di container app saat start. Limit 10 = pool default node-postgres. Hosting SEMENTARA sampai VPS Komdigi.
   "ditled:ditled:PG_DITLED_PASSWORD:10"
   # Dit. LED STAGING (P1b A5, 2026-12-17): sebelumnya container Postgres sendiri (web-ditled-stg-db). Pola sama dengan

@@ -21,13 +21,12 @@ FILESTORE_VOLUMES=(odoo_pool_a_data odoo_staging_data odoo20_pool_a_data odoo20_
 # ProyekKas client DRMS (ADR ProyekKas 0004 §6): upload Payload di /data/media (prod + staging).
 # Dibaca backup.sh (snapshot `files`, setelah dump DB); volume yang belum ada dilewati (log info).
 # restore-test.sh belum menguji file media (hanya filestore Odoo).
-# erajaya-loyalty staging (Payload media, MEDIA_DIR=/data/media): erajaya_loyalty_media_stg.
 # pacetara (2026-12-16): pacetara_backups = hasil container pacetara-backup (pg_dump PostGIS + arsip s3, terenkripsi age,
 # 4 hari lokal; rclone offsite tidak dikonfigurasi). Sejak platform X8 (2026-12-17) DB pacetara ada di cluster bersama →
 # juga ikut pg_dump per DB di atas (offsite restic); volume ini tetap untuk arsip s3 pacetara.
 # Lewat volume ini backup pacetara ikut restic (lokal + B2). Restore butuh kunci privat age milik owner.
 # shellcheck disable=SC2034  # dipakai backup.sh
-MEDIA_VOLUMES=(drms_pk_media_prod drms_pk_media_stg erajaya_loyalty_media_stg pacetara_backups)
+MEDIA_VOLUMES=(drms_pk_media_prod drms_pk_media_stg pacetara_backups)
 # Nama DB Postgres yang valid untuk skrip ini (sama dengan konvensi header X-Sh-Odoo-Db).
 DB_RE='^[a-z0-9_]{1,63}$'
 # Path di dalam snapshot untuk dump DB: `--stdin-filename pg/<db>.dump` → /pg/<db>.dump
