@@ -10,6 +10,7 @@
 #  1. install sh_bct_tenant_agent (one-off --stop-after-init) bila belum (menarik `account`); --disable tidak meng-install.
 #     --pack: modul paket industri ikut di-install (daftar per pack di `case "$PACK"` di bawah; semua + l10n_id,
 #     hanya modul Odoo CE yang ada di image pool). Modul yang sudah ter-install tidak disentuh (tanpa -u).
+#     Juga bctone_brand (tampilan BCTOne) bila ada di image pool; tanpa modul itu dilewati dengan log.
 #  2. kunci HMAC per tenant = HMAC-SHA256(master, "bctone-usage:<slug>") (sama dengan control-plane
 #     src/lib/usage-ingest.ts tenantUsageKey). Master: /etc/infra-jobs/bctone-usage-<instance>.secret (600 root, di luar
 #     git; nilai sama dengan USAGE_INGEST_SECRET CP instance itu). Ditulis ke <pool>/secrets/oidc/bct-usage.<db>
@@ -28,6 +29,9 @@ source "$LIB/odoo-exec.sh"
 PLATFORM_SLUG=platform
 MODULE=sh_bct_tenant_agent
 MIN_MODULE=19.0.1.1.0
+# Tampilan BCTOne (logo login, favicon, judul, footer email; default Indonesia/IDR/Asia/Jakarta) — platform addons
+# odoo-addons-athera, owner 2026-12-20: hanya tenant BCTOne baru (skrip ini), tidak di tenant lama.
+BRAND_MODULE=bctone_brand
 METRICS=(users devices outlets trx_per_month omzet_per_month ai_prompts_per_day)
 refuse() { echo "ERROR: DITOLAK: $*" >&2; exit 3; }
 
@@ -109,6 +113,18 @@ if [[ $ENABLE -eq 1 ]]; then
       odoo_cli -i "$MODULE" --stop-after-init --log-level=warn
       ver="$(module_version)"
       [[ -n "$ver" ]] || die "${MODULE} gagal di-install"
+    fi
+  fi
+  # brand BCTOne: install sekali bila ada di image pool; image lama tanpa modul → dilewati (bukan blocker)
+  brand_state="$([[ $DB_EXISTS -eq 1 ]] && pgq "SELECT state FROM ir_module_module WHERE name = '${BRAND_MODULE}'" "$DB_NAME" || true)"
+  if [[ "$brand_state" != installed ]]; then
+    brand_avail="$(docker exec "$POOL_CONTAINER" sh -c "test -f /opt/odoo/addons/platform/${BRAND_MODULE}/__manifest__.py && echo yes" || true)"
+    if [[ "$brand_avail" != yes ]]; then
+      log "LEWATI: ${BRAND_MODULE} tidak ada di image ${POOL} (naikkan odoo-image dulu)"
+    elif change "install ${BRAND_MODULE} (one-off --stop-after-init)"; then
+      odoo_cli -i "$BRAND_MODULE" --stop-after-init --log-level=warn
+      [[ "$(pgq "SELECT state FROM ir_module_module WHERE name = '${BRAND_MODULE}'" "$DB_NAME")" == installed ]] \
+        || die "${BRAND_MODULE} gagal di-install"
     fi
   fi
   # paket industri: hanya modul yang belum ter-install (tidak pernah -u otomatis)
