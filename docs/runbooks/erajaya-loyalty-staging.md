@@ -1,3 +1,8 @@
+> **RETIRED 2026-12-19.** erajaya-loyalty staging was removed on owner request: no containers/route since 2026-10-24
+> (`provision-web-client.sh --remove`); on 2026-12-19 DB + role `erajaya_loyalty_stg` (empty, final dump
+> `/root/cleanup-final-20261219/erajaya_loyalty_stg.dump`), networks `erajaya-edge-stg` / `db-erajaya-stg`, the expiry
+> timer, the CrowdSec appsec exclusions and all config in git were removed. Kept below for history only.
+
 # Runbook — erajaya-loyalty STAGING (Next.js 16 + Payload CMS 3 + Postgres)
 
 - **Host:** `https://erajaya-loyalty.staging.bimacreative.tech` — satu container melayani portal member (`/`, `/login`,

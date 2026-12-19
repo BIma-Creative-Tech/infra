@@ -8,6 +8,12 @@ file `VERSION`.
 
 ## [Unreleased]
 
+### Removed
+- 2026-12-19: Odoo 19 pools (`odoo-pool-a`, `odoo-staging`) and their stacks/submodules (#125–#128).
+- 2026-12-19: erajaya-loyalty staging — stack files, expiry timer role, CrowdSec appsec exclusions, networks
+  `erajaya-edge-stg` (10.100.19.0/24) / `db-erajaya-stg` (10.100.29.0/24), DB/role `erajaya_loyalty_stg`, pg_hba line,
+  restic media volume entry, cpu_priority entry. Runbook kept with a RETIRED banner.
+
 ### Added
 - BCTOne (ADR 0019) dispatcher **1.5.0**: `bctone_tenant_config` `args.pack` menerima 6 pack industri baru selain
   `fnb|retail` — `jasa` (sale_management, project, hr_timesheet, sale_timesheet, crm), `bengkel` (POS, stock, repair,
