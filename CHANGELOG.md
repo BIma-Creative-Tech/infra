@@ -14,6 +14,11 @@ file `VERSION`.
   `erajaya-edge-stg` (10.100.19.0/24) / `db-erajaya-stg` (10.100.29.0/24), DB/role `erajaya_loyalty_stg`, pg_hba line,
   restic media volume entry, cpu_priority entry. Runbook kept with a RETIRED banner.
 
+### Fixed
+- 2026-12-19: `scripts/pg-hba-validate.sh` — mode `transition` removed (network `db` retired in plan 06 S10; it reported
+  14 false mismatches by default); now one mode, 10.100.1.5 kept as negative control. Matrix covers db-umami, db-ditled,
+  db-fitlokal, db-ditled-stg, db-pacetara and datamart_reader (multi-owner); image = cluster image (16.16 + PostGIS).
+
 ### Added
 - BCTOne (ADR 0019) dispatcher **1.5.0**: `bctone_tenant_config` `args.pack` menerima 6 pack industri baru selain
   `fnb|retail` — `jasa` (sale_management, project, hr_timesheet, sale_timesheet, crm), `bengkel` (POS, stock, repair,
