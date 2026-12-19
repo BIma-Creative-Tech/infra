@@ -314,8 +314,10 @@ Status: `mail.expomedia.id` aktif 2026-09-25 (bukti `docs/clients/expomedia.md` 
 ## Webmail & helper ganti password (ADR 0012, plan 08 — 2026-09-25)
 
 - Network `webmail-mail` (10.100.16.0/24, `--internal`, didefinisikan di compose ini) — anggota HANYA `mailserver`
-  (`ipv4_address 10.100.16.2`) + `webmail`. Webmail memakai `mail.expomedia.id` → `10.100.16.2` (IMAPS 993 / 587, SNI +
-  verifikasi sertifikat). Login webmail tiba di Dovecot/Postfix dari `10.100.16.3` (privat → whitelist CrowdSec; brute force
+  (`ipv4_address 10.100.16.2`) + `webmail` (`.3`, Expomedia) + `webmail-bimacreative` (`.4`, 2026-10-25). Webmail Expomedia
+  memakai `mail.expomedia.id` → `10.100.16.2` (IMAPS 993 / 587, SNI + verifikasi sertifikat); webmail bimacreative.tech memakai
+  `mail.bimacreative.tech` (sertifikat default) → `10.100.16.2`. Login webmail tiba di Dovecot/Postfix dari `10.100.16.3` /
+  `10.100.16.4` (privat → whitelist CrowdSec; brute force
   webmail ditahan di edge, lihat `webmail.md`). Rate limit Rspamd per user tetap berlaku.
 - Helper `pwhelper` (program supervisord, root, `10.100.16.2:8080`) dipasang `config/user-patches.sh` (mekanisme resmi DMS,
   dijalankan saat container BARU). Kode/allowlist di `config/pwhelper/` → `bootstrap.sh` → `data/config/pwhelper/`; token +
@@ -326,6 +328,10 @@ Status: `mail.expomedia.id` aktif 2026-09-25 (bukti `docs/clients/expomedia.md` 
   layanan; antrean kosong sebelum & sesudah; healthy).
 - Mailbox teknis **`noreply@expomedia.id`** (200M, password acak 32 char, `mailbox-add.sh`) = kredensial SMTP form kontak website
   prod & staging (bukan info@ lagi). Tidak bisa login webmail, tidak di allowlist ganti password.
+- **2026-10-25 — `webmail.bimacreative.tech`** (ADR 0012 §Revisi 2026-10-25): allowlist helper + `ade@bimacreative.tech`
+  (diterapkan `bootstrap.sh` + `pwhelper-secrets.sh`, allowlist dibaca tiap request → **tanpa** recreate mailserver). Akun
+  teknis `@bimacreative.tech` (`postmaster@`, `dmarc@`, `abuse@`, `alerts@`, `no-reply@`, `auth-noreply@`, `drms-noreply@`)
+  ditolak login webmail dan tidak di allowlist.
 
 ## Cek reputasi & kesehatan
 

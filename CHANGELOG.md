@@ -47,6 +47,14 @@ file `VERSION`.
   `drms` gagal 2× (bff95ac, 3dd8a96). Runbook `docs/03-operations/ci-runner.md` §1.
 
 ### Added
+- webmail **`https://webmail.bimacreative.tech`** (2026-10-25, ADR 0012 §Revisi 2026-10-25, branch
+  `feat/infra-webmail-bimacreative`): instance Roundcube kedua untuk mailbox `@bimacreative.tech` — stack terpisah
+  `webmail/bimacreative/` (container `webmail-bimacreative`, image/digest sama, SQLite + `des_key` sendiri, IP tetap
+  `10.100.16.4` di `webmail-mail`, IMAPS/587 ke `mail.bimacreative.tech` dengan verifikasi sertifikat, tanpa egress);
+  filter login hanya `@bimacreative.tech` dan menolak akun teknis (`postmaster@`, `dmarc@`, `abuse@`, `alerts@`,
+  `*noreply@`/`no-reply@`); router `traefik/dynamic/clients/webmail-bimacreative.yml` (POST login → `ratelimit-login`,
+  `crowdsec` AppSec, `webmail-security-headers`, `le-http`). Ganti password: allowlist `pwhelper` + `ade@bimacreative.tech`
+  (tanpa recreate mailserver); `mail/scripts/pwhelper-secrets.sh` menyalin token ke instance baru.
 - web Dit. LED SEMENTARA `ditled.bimacreative.tech` (2026-10-09, DB Postgres 2026-10-18, branch `feat/web-ditled-postgres`;
   `web/clients/ditled/README.md`) sampai klien (Komdigi) punya VPS sendiri:
   - stack manual `web/clients/ditled` (Next.js 15 + Payload CMS 3, image dibangun di VPS, volume unggahan
