@@ -65,3 +65,20 @@ the dump and locked again before the drop. Filestores `bct_prod`, `demo_demo`, `
 `odoo_pool_a_data` (the Odoo 20 pool uses `odoo20_pool_a_data`). Rollback to Odoo 19 = `pg_restore` from those dumps.
 Still open: stop/remove the Odoo 19 `odoo-pool-a` container (no Traefik router uses `odoo-pool-a-*` any more);
 `odoo-staging` (Odoo 19) still serves expomedia-erp.staging, demo-erp.expomedia.id and demo.staging → move first.
+
+## Staging, 2026-12-19 (done)
+Plan `docs/plans/platform-blueprint/PLAN-staging-odoo20.md`. S0 #123: `odoo20-staging` dbfilter `^[a-z0-9_]+_staging$`.
+- `expomedia_staging` (hosts `expomedia-erp.staging…`, alias `demo-erp.expomedia.id`): fresh DB, 201 modules, parity from
+  `_v19`, master import (693 rows, 0 errors), configure_standard, users (30 internal, 3 SSO-linked; the 3 unlinked are archived
+  mockups). The 10 UAT accounts `uji.*` need the name-only employees "Uji …" → created before run-copy-users.
+  tenant_check left off (as on 19). Keycloak client `odoo-expomedia-staging` redirect for both hosts.
+- `demo_staging`: fresh DB with the 30 modules of `_v19` (`--without-demo`, as before), 2 SSO users copied by hand
+  (export-users-19.sh needs hr). Client `odoo-demo-staging`.
+- `bcttest_staging` (no route, never used): dump `/root/p7-final-20261219/bcttest_staging.dump` + filestore, dropped.
+- Backups `/opt/infra/backups/odoo/{expomedia,demo}_staging-20261219-*-pre-odoo20{.dump,-filestore.tgz}`; 19 DBs parked
+  as `*_staging_v19` (owner postgres). All 4 staging hosts: /web/login 200, db manager 403, websocket 101, SSO 303 →
+  realm platform-staging with the right client, SO PDF, attachment in filestore, mail queue 0.
+- `scripts/lib/odoo-pools.sh`: staging default → `staging20`. Next: stop `odoo-staging`; after ≥ 7 days drop
+  `*_staging_v19`, `expomedia20_staging` + route `expomedia20-staging.yml` + client `odoo-expomedia20-staging`, volume
+  `odoo_staging_data`.
+- Note for check scripts: on 20 `ir.attachment.raw` returns a `LocalBinaryFile`, and `create({'datas': …})` asserts; use `raw`.

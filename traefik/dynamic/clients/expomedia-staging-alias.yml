@@ -26,7 +26,7 @@ http:
       rule: "Host(`demo-erp.expomedia.id`) && PathPrefix(`/web/database`)"
       priority: 300
       middlewares: [crowdsec, ipallowlist-admin, odoo-security-headers, ratelimit-default, strip-odoo-db-headers, odoo-expomedia-staging-db]
-      service: odoo-staging-http
+      service: odoo20-staging-http
       tls:
         certResolver: le-http
     # Websocket/bus → gevent :8072. Header DB yang sama dengan router utama.
@@ -35,7 +35,7 @@ http:
       rule: "Host(`demo-erp.expomedia.id`) && PathPrefix(`/websocket`)"
       priority: 200
       middlewares: [crowdsec, odoo-security-headers, ratelimit-default, strip-odoo-db-headers, odoo-expomedia-staging-db]
-      service: odoo-staging-ws
+      service: odoo20-staging-ws
       tls:
         certResolver: le-http
     # Endpoint autentikasi (form login, JSON-RPC session/authenticate, reset password, signup).
@@ -44,7 +44,7 @@ http:
       rule: "Host(`demo-erp.expomedia.id`) && (Path(`/web/login`) || Path(`/web/session/authenticate`) || PathPrefix(`/web/reset_password`) || PathPrefix(`/web/signup`))"
       priority: 200
       middlewares: [crowdsec, odoo-security-headers, ratelimit-default, ratelimit-login, strip-odoo-db-headers, odoo-expomedia-staging-db]
-      service: odoo-staging-http
+      service: odoo20-staging-http
       tls:
         certResolver: le-http
     # SSO sh_auth_oidc (plan 04 S3, F9/AC-S7): /sh_auth_oidc/authorize (303 → Keycloak) & /sh_auth_oidc/callback
@@ -55,7 +55,7 @@ http:
       rule: "Host(`demo-erp.expomedia.id`) && PathPrefix(`/sh_auth_oidc/`)"
       priority: 200
       middlewares: [crowdsec, odoo-security-headers, ratelimit-default, ratelimit-oidc, strip-odoo-db-headers, odoo-expomedia-staging-db]
-      service: odoo-staging-http
+      service: odoo20-staging-http
       tls:
         certResolver: le-http
     odoo-expomedia-staging-demo:
@@ -63,7 +63,7 @@ http:
       rule: "Host(`demo-erp.expomedia.id`)"
       priority: 100
       middlewares: [crowdsec, odoo-security-headers, ratelimit-default, strip-odoo-db-headers, odoo-expomedia-staging-db]
-      service: odoo-staging-http
+      service: odoo20-staging-http
       tls:
         certResolver: le-http
 

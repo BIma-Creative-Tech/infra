@@ -7,8 +7,8 @@
 #   prod, demo  → pool-a20  odoo20-pool-a  odoo_pool_a     <slug>.erp.bimacreative.tech (prod)   [Odoo 20]
 #                 (pool-a   odoo-pool-a    — Odoo 19, only with ODOO_POOL=pool-a: rollback)
 #                                                          demo: --host wajib (tanpa default)
-#   staging     → staging   odoo-staging   odoo_staging    <slug>.staging.bimacreative.tech       [Odoo 19]
-#                 (staging20 odoo20-staging — Odoo 20, ODOO_POOL=staging20)
+#   staging     → staging20 odoo20-staging odoo_staging    <slug>.staging.bimacreative.tech       [Odoo 20]
+#                 (staging  odoo-staging   — Odoo 19, only with ODOO_POOL=staging: rollback)
 #
 # Tidak ada secret di file ini.
 
@@ -33,8 +33,8 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 # pool_for_env <env> → set POOL, POOL_DIR, POOL_CONTAINER, POOL_PGUSER, POOL_PG_VAR, POOL_DOMAIN, POOL_SECRETS_DIR
 # PLAN P6 (2026-12-18): prod/demo tenants run on the Odoo 20 pool `pool-a20` (odoo/pool-a20, container odoo20-pool-a),
 # which shares role, subnet, domain and secrets with the 19 pool `pool-a`. The 19 pool is only selected explicitly
-# with ODOO_POOL=pool-a (rollback of a tenant; it holds no tenant after the cutover). Staging: the 19 pool by default,
-# ODOO_POOL=staging20 for the Odoo 20 staging pool.
+# with ODOO_POOL=pool-a (rollback of a tenant; it holds no tenant after the cutover). Staging (cutover 2026-12-19):
+# the Odoo 20 pool staging20 by default, ODOO_POOL=staging only for a rollback to the 19 pool.
 pool_for_env() {
   case "$1" in
     prod|demo)
@@ -50,7 +50,7 @@ pool_for_env() {
     staging)
       POOL_PGUSER=odoo_staging; POOL_PG_VAR=PG_ODOO_STAGING_PASSWORD
       POOL_DOMAIN="staging.$PLATFORM_DOMAIN"
-      case "${ODOO_POOL:-staging}" in
+      case "${ODOO_POOL:-staging20}" in
         staging) POOL=staging; POOL_DIR="$INFRA_DIR/staging/odoo"; POOL_CONTAINER=odoo-staging ;;
         staging20) POOL=staging20; POOL_DIR="$INFRA_DIR/staging/odoo20"; POOL_CONTAINER=odoo20-staging ;;
         *) die "ODOO_POOL=${ODOO_POOL} tidak cocok dengan env $1 (staging|staging20)" ;;
