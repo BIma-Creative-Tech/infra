@@ -2,6 +2,8 @@
 # Di belakang Traefik: API publik https://9router.bimacreative.tech/v1/* ; dashboard via :8443 (SSH tunnel
 # `ssh -p 2221 -L 8443:127.0.0.1:8443 <vps>` → https://9router.bimacreative.tech:8443 dengan /etc/hosts → 127.0.0.1).
 # .env (600 root): INITIAL_PASSWORD, JWT_SECRET, API_KEY_SECRET, MACHINE_ID_SALT — dibuat gen-env.sh, jangan dibagikan.
+# ADR 0021, runbook docs/03-operations/9router.md. Skrip bantu (gen-env, sqlite-snapshot, provision SSO, drop-in restic) juga di
+# direktori ini; salinan live di /opt/9router (identik 2026-12-19).
 # P1b A6 (2026-12-16): compose ini di git (/opt/infra/ai/9router); state tetap di /opt/9router (data/, .env, skrip),
 # dirujuk dengan path absolut. Jalankan dari direktori ini: `docker compose up -d`.
 name: 9router

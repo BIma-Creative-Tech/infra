@@ -15,6 +15,11 @@ file `VERSION`.
   restic media volume entry, cpu_priority entry. Runbook kept with a RETIRED banner.
 
 ### Fixed
+- 2026-12-19: 9Router (live since 2026-10-19) brought fully into git from the never-merged branch `feat/devops-9router`:
+  traefik compose + `bootstrap.sh` now declare network `9router-edge` (10.100.40.0/24, `--internal`; live traefik was
+  attached by hand, so a recreate from git would have cut `9router.bimacreative.tech`), ADR 0021 (was 0019 on the branch),
+  runbook `docs/03-operations/9router.md`, helper scripts in `ai/9router/` (`gen-env.sh`, `sqlite-snapshot.sh`,
+  `keycloak/provision-9router-sso.sh`, `systemd/9router-sqlite.conf`; identical to the live copies in `/opt/9router`).
 - 2026-12-19: `scripts/pg-hba-validate.sh` — mode `transition` removed (network `db` retired in plan 06 S10; it reported
   14 false mismatches by default); now one mode, 10.100.1.5 kept as negative control. Matrix covers db-umami, db-ditled,
   db-fitlokal, db-ditled-stg, db-pacetara and datamart_reader (multi-owner); image = cluster image (16.16 + PostGIS).
