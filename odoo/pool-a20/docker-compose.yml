@@ -8,8 +8,8 @@ name: odoo20-pool-a
 
 services:
   odoo:
-    # odoo-image main 65e6bc68f386 = odoo:20.0-20261215 + shared 25b3810 + athera 01f98a0 + expomedia 33cd279.
-    image: ghcr.io/bima-creative-tech/odoo-pool:20.0-sha-65e6bc68f386@sha256:9cc5f0d6128a46d40c46b025d08e7139fd9aaae01499a61c09abd8483d40b5b8
+    # odoo-image main 81132f04566b = odoo:20.0-20261215 + shared 25b3810 + athera 01f98a0 + expomedia 281b6be.
+    image: ghcr.io/bima-creative-tech/odoo-pool:20.0-sha-81132f04566b@sha256:2bf1d1789b673cbd72e70f159e278c23601a990046ea685db88ba4181fae9286
     container_name: odoo20-pool-a
     hostname: odoo20-pool-a
     restart: unless-stopped
