@@ -14,7 +14,9 @@ x-limits: &logging
 # P1b A1 (2026-12-16): CPU-limit juga untuk postgres/redis/s3/backup; image pihak ketiga dipin tag@digest.
 # Platform X8 (2026-12-17): database di cluster Postgres bersama (DB/role `pacetara`, PostGIS 3.7) lewat network
 # `db-pacetara`; nama host `postgres` di DATABASE_URL/PGHOST kini = container cluster. Layanan `postgres` (PostGIS sendiri)
-# hanya hidup dengan `--profile own-db` (rollback; volume pgdata disimpan). depends_on ke postgres di-!reset.
+# hanya hidup dengan `--profile own-db`. Container pacetara-postgres + volume pacetara_pgdata DIHAPUS 2026-12-19; rollback =
+# volume baru kosong + restore /root/pg-cluster-backup/pacetara-final-20261217-073612.dump (atau tarball volume
+# pacetara_pgdata-volume-20261219-141911.tgz di folder yang sama). depends_on ke postgres di-!reset.
 # P1b A4 (2026-12-16): image aplikasi dipin DI SINI (tag <sha12> dari CI repo pacetara + digest), bukan :latest/IMAGE_TAG
 # di .env. Deployer auto-pull (docker.sock) dihapus. Rilis = PR yang mengganti tag+digest ketujuh baris image di bawah
 # (satu commit pacetara untuk semua) → merge → GitHub Actions deploy (infra-deploy). Rollback = revert PR (migrasi
@@ -75,7 +77,7 @@ services:
     cpus: 0.5
 
   postgres:
-    profiles: ["own-db"]   # X8: tidak dipakai lagi; hanya untuk rollback
+    profiles: ["own-db"]   # X8: tidak dipakai lagi; container+volume dihapus 2026-12-19 (lihat komentar atas)
     container_name: pacetara-postgres
     <<: *logging
     mem_limit: 512m   # 2026-12-16 X1: 1g → 512m (puncak working set 15 hari 54 MiB; shared_buffers bawaan 128 MB)

@@ -169,8 +169,11 @@
   --role=pacetara` with TOC minus EXTENSION/COMMENT ON EXTENSION/`spatial_ref_sys` data (no custom SRIDs) → 63 tables /
   14907 rows identical → merge = auto-deploy (migrate OK, /health database ok). Host `postgres` now = cluster.
 - Note: old Alpine (musl) collation sorted byte-wise; cluster glibc en_US.utf8 → text ORDER BY may differ slightly.
-- Rollback: revert #111, `docker compose --profile own-db up -d postgres` (volume pacetara_pgdata kept; writes made
-  after the cutover would be lost). Final dump `/root/pg-cluster-backup/pacetara-final-*.dump`.
+- 2026-12-19: old container `pacetara-postgres` + volume `pacetara_pgdata` removed (2 days stable on the cluster,
+  nightly backup dumps from the cluster). Kept: final dump `/root/pg-cluster-backup/pacetara-final-20261217-073612.dump`
+  and a volume tarball `/root/pg-cluster-backup/pacetara_pgdata-volume-20261219-141911.tgz`.
+- Rollback now: revert #111, `docker compose --profile own-db up -d postgres` (fresh empty volume) and restore the final
+  dump into it; writes made after the 2026-12-17 cutover would be lost.
 - pacetara DB now also in the cluster's per-DB restic dump (offsite).
 
 ## P7 — old Odoo 19 databases (2026-12-19)
