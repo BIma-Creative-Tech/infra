@@ -1,4 +1,0 @@
-# Odoo 19 staging pool retired 2026-12-19; only the old .env/secrets remain on disk until deleted by hand.
-# State & secret pool Odoo (T10) — jangan di-commit
-.env
-secrets/
