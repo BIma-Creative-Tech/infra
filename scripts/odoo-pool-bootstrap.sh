@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bootstrap idempoten pool Odoo (T10). Jalankan sebagai root sebelum `docker compose up -d`.
-#   scripts/odoo-pool-bootstrap.sh <pool-a|staging>
+#   scripts/odoo-pool-bootstrap.sh <pool-a20|staging20>
 #  1. <pool>/.env (600 root): PGHOST/PGPORT/PGUSER/PGPASSWORD (password disalin dari
 #     postgres/.env, disinkronkan bila dirotasi) + ODOO_ADMIN_PASSWD (hash pbkdf2_sha512 master
 #     password, dihitung dengan crypt_context Odoo di image).
@@ -15,7 +15,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/odoo-pools.sh"
 
 [[ $EUID -eq 0 ]] || die "harus root"
-[[ $# -eq 1 ]] || die "pemakaian: $0 <pool-a|staging|staging20>"
+[[ $# -eq 1 ]] || die "pemakaian: $0 <pool-a20|staging20>"
 pool_by_name "$1"
 [[ -f "$PG_ENV_FILE" ]] || die "tidak ada $PG_ENV_FILE (jalankan postgres/scripts/bootstrap.sh)"
 IMAGE="$(sed -n 's/^ *image: *//p' "$POOL_DIR/docker-compose.yml" | head -n1)"

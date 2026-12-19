@@ -6,25 +6,10 @@
 # Odoo 19 (workers > 0): HTTP di :8069, websocket/bus di gevent :8072 (deploy.rst 19.0 §LiveChat,
 # odoo.conf gevent_port). Tidak ada port Odoo yang di-publish ke host.
 # H1 + ADR 0010 #4 (plan 06): nama container di-resolve lewat network edge per env, bukan `proxy` —
-# odoo-pool-a via `odoo-edge` (traefik + pool prod), odoo-staging via `odoo-edge-stg` (traefik + pool staging).
+# odoo20-pool-a via `odoo-edge` (traefik + pool prod), odoo20-staging via `odoo-edge-stg` (traefik + pool staging).
+# Odoo 19 services (odoo-pool-a, odoo-staging) removed 2026-12-19 (P7/S4 cleanup).
 http:
   services:
-    odoo-pool-a-http:
-      loadBalancer:
-        servers:
-          - url: "http://odoo-pool-a:8069"
-    odoo-pool-a-ws:
-      loadBalancer:
-        servers:
-          - url: "http://odoo-pool-a:8072"
-    odoo-staging-http:
-      loadBalancer:
-        servers:
-          - url: "http://odoo-staging:8069"
-    odoo-staging-ws:
-      loadBalancer:
-        servers:
-          - url: "http://odoo-staging:8072"
     # PLAN P6: Odoo 20 prod pool (odoo/pool-a20), same edge network odoo-edge as pool-a.
     odoo20-pool-a-http:
       loadBalancer:

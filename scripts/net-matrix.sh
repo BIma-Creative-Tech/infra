@@ -19,11 +19,11 @@
 # Container sumber yang tidak berjalan dilewati (dicetak SKIP). Exit: 0 OK, 1 ada selisih (--check), 2 pemakaian.
 set -uo pipefail
 
-TARGETS=(odoo-pool-a:8069 odoo-pool-a:8072 odoo-staging:8069 odoo-staging:8072 keycloak:8080 keycloak:9000
+TARGETS=(odoo20-pool-a:8069 odoo20-pool-a:8072 odoo20-staging:8069 odoo20-staging:8072 keycloak:8080 keycloak:9000
          postgres:5432 control-plane:3000 control-plane-staging:3000 drms-pk-stg:3000 grafana:3000 uptime-kuma:3001
          traefik:8082)
 DEFAULT_SOURCES="drms-pk-stg drms-pk-stg-worker control-plane control-plane-worker control-plane-staging
-  control-plane-staging-worker uptime-kuma grafana odoo-pool-a odoo-staging keycloak traefik prometheus"
+  control-plane-staging-worker uptime-kuma grafana odoo20-pool-a odoo20-staging keycloak traefik prometheus"
 SOURCES="${NET_MATRIX_SOURCES:-$DEFAULT_SOURCES}"
 IGNORED="traefik:8082"
 
@@ -52,10 +52,10 @@ declare -A EXPECT=(
   [control-plane-staging-worker]="postgres:5432 control-plane-staging:3000"
   [uptime-kuma]="control-plane:3000 control-plane-staging:3000 grafana:3000 uptime-kuma:3001"
   [grafana]="control-plane:3000 control-plane-staging:3000 grafana:3000 uptime-kuma:3001"
-  [odoo-pool-a]="odoo-pool-a:8069 odoo-pool-a:8072 postgres:5432"
-  [odoo-staging]="odoo-staging:8069 odoo-staging:8072 postgres:5432"
+  [odoo20-pool-a]="odoo20-pool-a:8069 odoo20-pool-a:8072 postgres:5432"
+  [odoo20-staging]="odoo20-staging:8069 odoo20-staging:8072 postgres:5432"
   [keycloak]="keycloak:8080 keycloak:9000 postgres:5432"
-  [traefik]="odoo-pool-a:8069 odoo-pool-a:8072 odoo-staging:8069 odoo-staging:8072 keycloak:8080 keycloak:9000
+  [traefik]="odoo20-pool-a:8069 odoo20-pool-a:8072 odoo20-staging:8069 odoo20-staging:8072 keycloak:8080 keycloak:9000
              control-plane:3000 control-plane-staging:3000 drms-pk-stg:3000 grafana:3000 uptime-kuma:3001"
   # prometheus ↔ grafana berbagi `observability` (di luar scope plan 06, tidak berubah; tabel §8.2 menulis "–").
   [prometheus]="keycloak:8080 keycloak:9000 grafana:3000"

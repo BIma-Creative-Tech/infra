@@ -81,4 +81,11 @@ Plan `docs/plans/platform-blueprint/PLAN-staging-odoo20.md`. S0 #123: `odoo20-st
 - `scripts/lib/odoo-pools.sh`: staging default → `staging20`. Next: stop `odoo-staging`; after ≥ 7 days drop
   `*_staging_v19`, `expomedia20_staging` + route `expomedia20-staging.yml` + client `odoo-expomedia20-staging`, volume
   `odoo_staging_data`.
+- Cleanup done 2026-12-19 (owner decision, day 0 instead of day 7): final dumps + filestore tgz of
+  `expomedia_staging_v19`, `demo_staging_v19`, `expomedia20_staging` in `/root/cleanup-final-20261219/`; those DBs
+  dropped, filestore dirs removed; route `expomedia20-staging.yml` and Keycloak client `odoo-expomedia20-staging`
+  (realm platform-staging) deleted; containers `odoo-pool-a` and `odoo-staging` removed; traefik services
+  `odoo-pool-a-*`/`odoo-staging-*` and the 19 options of `ODOO_POOL` removed; net-matrix and cpu_priority now name
+  the 20 containers. `odoo/pool-a/` stays: pool-a20 uses its `.env` and `secrets/oidc`. Rollback to 19 is no
+  longer possible.
 - Note for check scripts: on 20 `ir.attachment.raw` returns a `LocalBinaryFile`, and `create({'datas': …})` asserts; use `raw`.

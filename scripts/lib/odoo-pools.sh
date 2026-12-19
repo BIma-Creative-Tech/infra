@@ -5,11 +5,11 @@
 #
 #   env tenant  → pool      container      role Postgres   domain default
 #   prod, demo  → pool-a20  odoo20-pool-a  odoo_pool_a     <slug>.erp.bimacreative.tech (prod)   [Odoo 20]
-#                 (pool-a   odoo-pool-a    — Odoo 19, only with ODOO_POOL=pool-a: rollback)
 #                                                          demo: --host wajib (tanpa default)
 #   staging     → staging20 odoo20-staging odoo_staging    <slug>.staging.bimacreative.tech       [Odoo 20]
-#                 (staging  odoo-staging   — Odoo 19, only with ODOO_POOL=staging: rollback)
 #
+# Odoo 19 pools (pool-a / odoo-pool-a, staging / odoo-staging) retired 2026-12-19: containers and 19 DBs removed.
+# odoo/pool-a still holds the .env + secrets/oidc that pool-a20 uses.
 # Tidak ada secret di file ini.
 
 INFRA_DIR="${INFRA_DIR:-/opt/infra}"
@@ -19,7 +19,7 @@ TRAEFIK_CONTAINER="${TRAEFIK_CONTAINER:-traefik}"
 TRAEFIK_CLIENTS_DIR="$INFRA_DIR/traefik/dynamic/clients"
 PLATFORM_DOMAIN="bimacreative.tech"
 ODOO_CONF_IN_CONTAINER="/etc/odoo/odoo.conf"
-# uid:gid proses Odoo di image resmi (compose `user: "100:101"`; `docker exec odoo-staging id` → gid=101(odoo)).
+# uid:gid proses Odoo di image resmi (compose `user: "100:101"`; `docker exec odoo20-staging id` → gid=101(odoo)).
 # Di host gid 101 = `messagebus` (tanpa anggota) — hanya dipakai sebagai grup file secret OIDC 0440 (ADR 0008).
 ODOO_GID=101
 
@@ -32,9 +32,8 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 
 # pool_for_env <env> → set POOL, POOL_DIR, POOL_CONTAINER, POOL_PGUSER, POOL_PG_VAR, POOL_DOMAIN, POOL_SECRETS_DIR
 # PLAN P6 (2026-12-18): prod/demo tenants run on the Odoo 20 pool `pool-a20` (odoo/pool-a20, container odoo20-pool-a),
-# which shares role, subnet, domain and secrets with the 19 pool `pool-a`. The 19 pool is only selected explicitly
-# with ODOO_POOL=pool-a (rollback of a tenant; it holds no tenant after the cutover). Staging (cutover 2026-12-19):
-# the Odoo 20 pool staging20 by default, ODOO_POOL=staging only for a rollback to the 19 pool.
+# which shares role, subnet, domain and secrets (odoo/pool-a/secrets) with the retired 19 pool. Staging (2026-12-19):
+# the Odoo 20 pool staging20. The 19 pools were removed 2026-12-19, so ODOO_POOL only accepts pool-a20 / staging20.
 pool_for_env() {
   case "$1" in
     prod|demo)
@@ -44,29 +43,25 @@ pool_for_env() {
       POOL_SECRETS_DIR="$POOL_DIR/secrets"
       case "${ODOO_POOL:-pool-a20}" in
         pool-a20) POOL=pool-a20; POOL_DIR="$INFRA_DIR/odoo/pool-a20"; POOL_CONTAINER=odoo20-pool-a ;;
-        pool-a) POOL=pool-a; POOL_CONTAINER=odoo-pool-a ;;
-        *) die "ODOO_POOL=${ODOO_POOL} tidak cocok dengan env $1 (pool-a20|pool-a)" ;;
+        *) die "ODOO_POOL=${ODOO_POOL} tidak cocok dengan env $1 (pool-a20)" ;;
       esac ;;
     staging)
       POOL_PGUSER=odoo_staging; POOL_PG_VAR=PG_ODOO_STAGING_PASSWORD
       POOL_DOMAIN="staging.$PLATFORM_DOMAIN"
       case "${ODOO_POOL:-staging20}" in
-        staging) POOL=staging; POOL_DIR="$INFRA_DIR/staging/odoo"; POOL_CONTAINER=odoo-staging ;;
         staging20) POOL=staging20; POOL_DIR="$INFRA_DIR/staging/odoo20"; POOL_CONTAINER=odoo20-staging ;;
-        *) die "ODOO_POOL=${ODOO_POOL} tidak cocok dengan env $1 (staging|staging20)" ;;
+        *) die "ODOO_POOL=${ODOO_POOL} tidak cocok dengan env $1 (staging20)" ;;
       esac
       POOL_SECRETS_DIR="$POOL_DIR/secrets" ;;
     *) die "env tidak dikenal: $1" ;;
   esac
 }
-# pool_by_name <pool-a|pool-a20|staging|staging20> → sama dengan pool_for_env
+# pool_by_name <pool-a20|staging20> → sama dengan pool_for_env
 pool_by_name() {
   case "$1" in
-    pool-a) ODOO_POOL=pool-a pool_for_env prod ;;
-    staging) pool_for_env staging ;;
     staging20) ODOO_POOL=staging20 pool_for_env staging ;;
     pool-a20) ODOO_POOL=pool-a20 pool_for_env prod ;;
-    *) die "pool tidak dikenal: $1 (pool-a|pool-a20|staging|staging20)" ;;
+    *) die "pool tidak dikenal: $1 (pool-a20|staging20)" ;;
   esac
 }
 

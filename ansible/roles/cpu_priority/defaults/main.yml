@@ -30,7 +30,7 @@ cpu_priority_prod:
   - traefik
   - crowdsec
   - keycloak
-  - odoo-pool-a
+  - odoo20-pool-a
   - web-ditled-prod
   - web-expomedia-prod
   - web-bct-prod
@@ -47,7 +47,7 @@ cpu_priority_staging:
   - web-expomedia-staging
   - web-bct-staging
   - web-starter-staging
-  - odoo-staging
+  - odoo20-staging
   - control-plane-staging
   - control-plane-staging-worker
   - control-plane-staging-mailpit
