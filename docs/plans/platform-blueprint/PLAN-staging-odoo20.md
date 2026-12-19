@@ -25,7 +25,7 @@ fresh Odoo 20 DB + master-data import, DB names and hosts unchanged. Staging onl
 | S1 | expomedia: backup DB + filestore → `ODOO_POOL=staging20 scripts/render-client-route.sh expomedia staging` → terminate + rename to `expomedia_staging_v19` → `ODOO_POOL=staging20 scripts/provision-odoo-db.sh expomedia staging` → `-i` modules-pool.txt `--without-demo` → data repo: parity (SOURCE_DB=`_v19`) → run-import → configure_standard → copy users (export from `_v19`) → trust_banks / set_avco / fix_track_inventory → `provision-odoo-sso.sh` → `odoo-tenant-config.sh --tenant-check` → `_v19` owner → postgres → alias `expomedia-staging-alias.yml` → `odoo20-staging-*` → check `mail_mail` before the cron → §10.5 on every staging host. |
 | S2 | demo: same pattern for `demo_staging` / `demo.staging.bimacreative.tech` (modules from `_v19`, with demo data). |
 | S3 | `bcttest_staging`: dump + drop. |
-| S4 | `scripts/lib/odoo-pools.sh`: staging default → `staging20`; stop `odoo-staging`. After ≥ 7 days: drop `*_staging_v19`, `expomedia20_staging` + its route/Keycloak client, volume `odoo_staging_data`. |
+| S4 | `scripts/lib/odoo-pools.sh`: staging default → `staging20`; stop `odoo-staging`. After ≥ 7 days: drop `*_staging_v19`, `expomedia20_staging` + its route/Keycloak client, volume `odoo_staging_data`. **Done 2026-12-19** (see runbook §Staging). |
 
 Rollback per tenant: rename the 20 DB away, rename `_v19` back, owner → `odoo_staging`, render the route with the
-19 pool (`ODOO_POOL=staging`). `odoo-staging` keeps running until S4.
+19 pool (`ODOO_POOL=staging`). `odoo-staging` keeps running until S4. No longer possible since the 2026-12-19 cleanup.
