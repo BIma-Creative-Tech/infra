@@ -36,6 +36,7 @@ MANAGED_REALM_KEYS = frozenset({
     'registrationAllowed', 'verifyEmail', 'loginWithEmailAllowed', 'duplicateEmailsAllowed', 'sslRequired',
     'editUsernameAllowed', 'rememberMe', 'registrationEmailAsUsername', 'permanentLockout', 'failureFactor',
     'waitIncrementSeconds', 'maxFailureWaitSeconds', 'maxDeltaTimeSeconds', 'emailTheme',
+    'loginTheme', 'internationalizationEnabled', 'supportedLocales', 'defaultLocale', 'displayName',
 })
 TOP_KEYS = frozenset({'_comment', 'version', 'realm', 'browserFlow', 'userProfile', 'clientScopes',
                       'defaultClientScopes', 'clientRoles', 'serviceAccountClients'})
