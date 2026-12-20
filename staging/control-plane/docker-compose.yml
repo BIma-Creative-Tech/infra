@@ -8,7 +8,7 @@ name: staging-control-plane
 x-hardening: &hardening
   # Image di-pin DI SINI di git (tag + digest), bukan di .env: tag bukan secret, deploy = PR, rollback = revert PR.
   # Dibangun CI repo control-plane (main 9643cc8 = kode 6eb0052 + base Node 24.24.0). CONTROL_PLANE_TAG di .env tidak dipakai lagi.
-  image: ghcr.io/bima-creative-tech/control-plane:sha-49e7fc7796d8@sha256:550e4de5febf5278aa5c19a26cea46b4089335d7e0d7ba1fb674ac977131316e
+  image: ghcr.io/bima-creative-tech/control-plane:sha-60c22f9c2e7c@sha256:ab3adb98c09eb4d8e8559a11437c8a1bf14cc50a70e1ba098e36d87c17c1377d
   env_file:
     - .env
   user: "1001:1001"
