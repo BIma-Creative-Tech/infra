@@ -2,12 +2,15 @@
 # Aktivasi SSO Keycloak (sh_auth_oidc) untuk satu tenant-env (plan 04 §3.4, ADR 0008). IDEMPOTEN.
 #
 #   scripts/provision-odoo-sso.sh <slug> <prod|demo|staging> [--host <fqdn>]… [--rotate-secret] [--disable]
-#                                 [--dry-run] [--skip-smoke]
+#                                 [--signup b2b|b2c] [--dry-run] [--skip-smoke]
 #
 #   --host          semua hostname tenant-env (redirect URI eksak per host). Tanpa --host: prod/staging memakai
 #                   host default (lib/odoo-pools.sh); demo WAJIB --host. Domain client baru → jalankan ulang dengan
 #                   daftar host LENGKAP (redirectUris di-PUT sesuai daftar ini).
 #   --rotate-secret regenerasi secret client di Keycloak lalu tulis file (efektif tanpa restart pool).
+#   --signup        auth_signup.invitation_scope (default b2b = hanya undangan). b2c hanya untuk tenant yang memang
+#                   membuka pendaftaran publik (mis. portal anggota asosiasi); staf tetap lewat SSO. Selalu sebut ulang
+#                   saat menjalankan ulang, kalau tidak dikembalikan ke b2b.
 #   --disable       provider Odoo Allowed OFF + client Keycloak enabled=false. Tidak menghapus apa pun.
 #   --dry-run       hanya GET Admin REST + SELECT psql + docker exec baca; mencetak rencana. Tidak menulis apa pun.
 #   --skip-smoke    lewati uji /web/login + /sh_auth_oidc/authorize (mis. router Traefik tenant belum dibuat).
@@ -51,13 +54,13 @@ OIDC_AUTHORIZE_PATH=/sh_auth_oidc/authorize       # controllers/main.py AUTHORIZ
 OIDC_BUTTON_LABEL="Masuk dengan SSO"
 
 usage() {
-  echo "pemakaian: $0 <slug> <prod|demo|staging> [--host <fqdn>]… [--rotate-secret] [--disable] [--dry-run] [--skip-smoke]" >&2
+  echo "pemakaian: $0 <slug> <prod|demo|staging> [--host <fqdn>]… [--rotate-secret] [--disable] [--signup b2b|b2c] [--dry-run] [--skip-smoke]" >&2
   exit 2
 }
 [[ $EUID -eq 0 ]] || die "harus root"
 [[ $# -ge 2 ]] || usage
 validate_slug_env "$1" "$2"; shift 2
-HOSTS=(); ROTATE=0; DISABLE=0; DRY=0; SMOKE=1
+HOSTS=(); ROTATE=0; DISABLE=0; DRY=0; SMOKE=1; SIGNUP=b2b
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --host) [[ $# -ge 2 ]] || usage; validate_host "$2"
@@ -66,6 +69,7 @@ while [[ $# -gt 0 ]]; do
     --disable) DISABLE=1; shift ;;
     --dry-run) DRY=1; shift ;;
     --skip-smoke) SMOKE=0; shift ;;
+    --signup) [[ $# -ge 2 && $2 =~ ^b2[bc]$ ]] || usage; SIGNUP=$2; shift 2 ;;
     *) usage ;;
   esac
 done
@@ -296,7 +300,7 @@ print(json.dumps({
 }, sort_keys=True))
 PY
 )"
-ICP_VALS='{"auth_signup.invitation_scope": "b2b", "auth_oauth.authorization_header": "True"}'
+ICP_VALS="{\"auth_signup.invitation_scope\": \"${SIGNUP}\", \"auth_oauth.authorization_header\": \"True\"}"
 
 # DB belum ada (hanya mungkin di dry-run) → modul dianggap belum ter-install
 module_state() { if [[ $DB_EXISTS -eq 1 ]]; then pgq "SELECT state FROM ir_module_module WHERE name = '$1'" "$DB_NAME"; fi; }
@@ -357,7 +361,7 @@ else
   if [[ $DRY -eq 1 ]]; then
     # 4b (dry-run): bandingkan dengan SELECT saja
     if [[ "$st_oidc" != installed ]]; then
-      change "ICP auth_signup.invitation_scope=b2b, auth_oauth.authorization_header=True (setelah install; auth_signup install men-set b2c)" || true
+      change "ICP auth_signup.invitation_scope=${SIGNUP}, auth_oauth.authorization_header=True (setelah install; auth_signup install men-set b2c)" || true
       change "provider non-platform bawaan (Odoo.com — enabled=True dari data auth_oauth) dinonaktifkan" || true
       change "provider 'Keycloak (${REALM})' ${CLIENT_ID} dibuat (${OIDC_F_SECRET_SOURCE}=${OIDC_V_SECRET_SOURCE}, ${OIDC_F_REQUIRED_ROLE}=${OIDC_ROLE})" || true
       PROVIDER_ID=new
