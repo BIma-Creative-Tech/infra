@@ -84,3 +84,12 @@ Keputusan owner 2026-12-20: dashboard control-plane menyesuaikan bisnis klien; f
   minimum reorder, user (can_see_value = manajer POS/penjualan/akuntan/admin). Tanpa data pelanggan (minimisasi PDP).
 - Mart baru (RLS client, sama dengan mart lain): `mart_sales_order`, `mart_sales_line`, `mart_sales_payment`,
   `mart_stock_level`. Tabel profil `_pos` belum ber-tenant → view staging kosong (`union_tenants(…, empty=…)`).
+
+### Addendum 2026-12-20 (2) — profil gabungan & dashboard jasa/bengkel
+
+- Profil ingest digabung dengan `+` (`ingest.sh … <db> _base+_jasa`): `_base` (user, produk, Sales Order, invoice
+  pelanggan `biz_invoice`), `_pos` (kasir & stok), `_jasa` (lead CRM, task proyek, timesheet, tiket helpdesk BCTOne),
+  `_repair` (Order Servis + suku cadang). Discovery: fnb/retail `_base+_pos`, jasa `_base+_jasa`, bengkel
+  `_base+_pos+_repair`.
+- Mart baru: `mart_biz_invoice`, `mart_jasa_lead`, `mart_jasa_task`, `mart_jasa_timesheet`, `mart_jasa_ticket`,
+  `mart_repair`, `mart_repair_part` (RLS client). Tanpa data kontak pelanggan; karyawan hanya nama tampilan.

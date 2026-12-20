@@ -1,0 +1,2 @@
+-- Staging: gabungan raw_<slug>_<env>.bengkel_repair tenant BCTOne (profil _repair); kosong bila belum ada tenant.
+{{ union_tenants('bengkel_repair', empty="SELECT NULL::int AS id, NULL::text AS name, NULL::text AS state, NULL::text AS priority, NULL::text AS unit, NULL::boolean AS under_warranty, NULL::timestamp AS create_date, NULL::timestamp AS schedule_date, NULL::timestamp AS done_date, NULL::int AS sale_order_id") }}

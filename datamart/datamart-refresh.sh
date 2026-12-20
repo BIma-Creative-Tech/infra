@@ -5,8 +5,9 @@
 # penawaran/SPK → project/timesheet → SCM → invoice/payment (+ isu link dokumen, plan 18; BAST, plan 19) per tenant. Sama dengan
 # run sukses terakhir dan belum DATAMART_FORCE_EVERY detik (default 1800) → skip. `--force` = selalu jalan.
 # 2026-12-20 (Dashboard Penjualan BCTOne): selain DATAMART_TENANTS (profil per slug, mis. expomedia), tenant control-plane
-# ber-industri fnb/retail ditemukan OTOMATIS (DB control_plane → env prod, control_plane_staging → env staging) dan
-# di-ingest dengan profil `_pos` dari DB environment-nya. Entri internal: slug:env:db:profile.
+# ber-industri fnb/retail/jasa/bengkel ditemukan OTOMATIS (DB control_plane → env prod, control_plane_staging → env staging) dan
+# di-ingest dari DB environment-nya dengan profil gabungan: fnb/retail `_base+_pos`, jasa `_base+_jasa`, bengkel
+# `_base+_pos+_repair`. Entri internal: slug:env:db:profile.
 # Baris terakhir: RESULT status=ok|skip|fail …  (journald: `journalctl -u datamart-refresh -n 20`)
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -23,10 +24,13 @@ start=$(date +%s)
 # gagal dibaca → dilewati (tenant statis tetap jalan).
 discover() {  # <db control-plane> <label env datamart>
   docker exec postgres psql -U postgres -d "$1" -XtA -F: -c \
-    "SELECT DISTINCT ON (c.slug) c.slug, e.db_name FROM clients c JOIN environments e ON e.client_id = c.id
-      WHERE c.industry IN ('fnb', 'retail') AND c.terminated_at IS NULL AND e.db_status = 'provisioned'
+    "SELECT DISTINCT ON (c.slug) c.slug, e.db_name, c.industry FROM clients c JOIN environments e ON e.client_id = c.id
+      WHERE c.industry IN ('fnb', 'retail', 'jasa', 'bengkel') AND c.terminated_at IS NULL AND e.db_status = 'provisioned'
       ORDER BY c.slug, (e.kind = 'prod') DESC, (e.kind = 'demo') DESC" 2>/dev/null \
-    | while IFS=: read -r s db; do [[ -n "$s" ]] && echo "$s:$2:$db:_pos"; done || true
+    | while IFS=: read -r s db ind; do
+        case "$ind" in jasa) prof=_base+_jasa ;; bengkel) prof=_base+_pos+_repair ;; *) prof=_base+_pos ;; esac
+        [[ -n "$s" ]] && echo "$s:$2:$db:$prof"
+      done || true
 }
 all_tenants=""
 for t in $DATAMART_TENANTS; do all_tenants+="${t%%:*}:${t##*:}:${t%%:*}_${t##*:}:${t%%:*} "; done
@@ -34,7 +38,7 @@ all_tenants+="$(discover control_plane prod | tr '\n' ' ')$(discover control_pla
 tables="'crm_lead','sale_order','sale_order_line','project_task','account_analytic_line','account_move',\
 'account_payment','account_partial_reconcile','purchase_order','stock_picking','mrp_production','res_partner',\
 'res_users','res_groups_users_rel','hr_employee','purchase_order_line','stock_move','custom_doc_trace_issue',\
-'custom_bast_document','product_template','pos_order','pos_payment','stock_quant','product_product'"
+'custom_bast_document','product_template','pos_order','pos_payment','stock_quant','product_product','repair_order','bctone_helpdesk_ticket','project_project'"
 fp=""
 for t in $all_tenants; do
   IFS=: read -r _ _ db _ <<< "$t"

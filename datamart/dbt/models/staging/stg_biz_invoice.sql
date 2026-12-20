@@ -1,0 +1,2 @@
+-- Staging: gabungan raw_<slug>_<env>.biz_invoice tenant BCTOne (profil _base); kosong bila belum ada tenant.
+{{ union_tenants('biz_invoice', empty="SELECT NULL::int AS id, NULL::text AS name, NULL::text AS move_type, NULL::date AS invoice_date, NULL::date AS invoice_date_due, NULL::numeric AS amount_untaxed, NULL::numeric AS amount_total, NULL::numeric AS amount_residual, NULL::text AS payment_state") }}

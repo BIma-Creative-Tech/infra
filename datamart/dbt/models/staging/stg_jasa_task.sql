@@ -1,0 +1,2 @@
+-- Staging: gabungan raw_<slug>_<env>.jasa_task tenant BCTOne (profil _jasa); kosong bila belum ada tenant.
+{{ union_tenants('jasa_task', empty="SELECT NULL::int AS id, NULL::text AS project, NULL::text AS stage, NULL::text AS state, NULL::boolean AS is_closed, NULL::timestamp AS date_deadline, NULL::timestamp AS date_end, NULL::timestamp AS create_date, NULL::numeric AS allocated_hours, NULL::numeric AS effective_hours") }}
