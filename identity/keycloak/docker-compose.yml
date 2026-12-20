@@ -9,7 +9,7 @@ services:
     # Image dibangun CI (.github/workflows/keycloak-image.yml dari Containerfile, Trivy HIGH/CRITICAL lolos), di-pin tag +
     # digest (P1b A2, 2026-12-16). Upgrade = PR Containerfile → CI push → PR ganti baris ini → pull + up -d.
     # Rollback 26.8.1: image lokal infra/keycloak:26.8.1-optimized (revert PR ini).
-    image: ghcr.io/bima-creative-tech/keycloak:26.8.3-6de6ab88e663@sha256:92bc04330a1caabaf5798d58ca60a0c8854793fa1eb15252e6511cde4fa6bffe
+    image: ghcr.io/bima-creative-tech/keycloak:26.8.3-aa5d4583f956@sha256:327a581ae658c1b874a77d9b2110faacda8687e9d900a82290f2109a993e5114
     container_name: keycloak
     restart: unless-stopped
     command: ["start", "--optimized"]
