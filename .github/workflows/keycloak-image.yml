@@ -9,10 +9,12 @@ on:
     branches: [main]
     paths:
       - identity/keycloak/Containerfile
+      - identity/keycloak/themes/**
       - .github/workflows/keycloak-image.yml
   pull_request:
     paths:
       - identity/keycloak/Containerfile
+      - identity/keycloak/themes/**
       - .github/workflows/keycloak-image.yml
   schedule:
     - cron: "41 2 * * 1" # Senin 02:41 UTC (09:41 WIB): scan ulang CVE baru

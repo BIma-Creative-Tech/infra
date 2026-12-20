@@ -26,7 +26,8 @@
     "duplicateEmailsAllowed": false,
     "editUsernameAllowed": false,
     "rememberMe": false,
-    "sslRequired": "external"
+    "sslRequired": "external",
+    "emailTheme": "bctone"
   },
   "browserFlow": {
     "_comment": "Sub-flow top-level `Organization` (ALTERNATIVE, ditambah migrasi KC 26.6.1; berisi `Browser - Conditional Organization` + authenticator identity-first `organization`) → DISABLED: begitu organizationsEnabled=true dan ada ≥ 1 org, semua user realm mendapat halaman login identity-first; routing IdP per org tidak dipakai (keputusan Lead S1).",
