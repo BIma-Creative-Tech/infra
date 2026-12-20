@@ -11,6 +11,8 @@
 #     --pack: modul paket industri ikut di-install (daftar per pack di `case "$PACK"` di bawah; semua + l10n_id,
 #     hanya modul Odoo CE yang ada di image pool). Modul yang sudah ter-install tidak disentuh (tanpa -u).
 #     Juga bctone_brand (tampilan BCTOne) bila ada di image pool; tanpa modul itu dilewati dengan log.
+#     Paket juga memasang modul produk BCTOne (BCTONE_FINANCE + vertikal: fnb→bctone_fnb, retail→bctone_retail,
+#     jasa→bctone_helpdesk) bila image punya /opt/odoo/addons/bctone; DB dengan custom_accounting_* → blocker.
 #  2. kunci HMAC per tenant = HMAC-SHA256(master, "bctone-usage:<slug>") (sama dengan control-plane
 #     src/lib/usage-ingest.ts tenantUsageKey). Master: /etc/infra-jobs/bctone-usage-<instance>.secret (600 root, di luar
 #     git; nilai sama dengan USAGE_INGEST_SECRET CP instance itu). Ditulis ke <pool>/secrets/oidc/bct-usage.<db>
@@ -74,6 +76,17 @@ case "$PACK" in
   lainnya) PACK_MODULES=(l10n_id sale_management project) ;;
   *) die "--pack harus fnb|retail|jasa|bengkel|distribusi|manufaktur|kecantikan|lainnya" ;;
 esac
+# Modul produk BCTOne (odoo-addons-bctone, /opt/odoo/addons/bctone di image) — owner 2026-12-20: semua paket memakai
+# stack keuangan BCTOne (app Keuangan, Akuntansi, Aset, Anggaran + laporan, follow-up, deferred, PPh Final) + modul
+# vertikal paket. Tidak pernah di DB yang memakai custom_accounting_* (keduanya menyusun ulang menu Akuntansi).
+BCTONE_FINANCE=(bctone_finance bctone_accounting bctone_finance_reports bctone_accounting_reports bctone_l10n_id_reports
+  bctone_account_followup bctone_asset bctone_account_deferred bctone_budget bctone_l10n_id_pph_final)
+case "$PACK" in
+  fnb) BCTONE_VERTICAL=(bctone_fnb) ;;
+  retail) BCTONE_VERTICAL=(bctone_retail) ;;
+  jasa) BCTONE_VERTICAL=(bctone_helpdesk) ;;
+  *) BCTONE_VERTICAL=() ;;
+esac
 [[ -z "$PACK" || $ENABLE -eq 1 ]] || die "--pack tidak berlaku dengan --disable"
 case "$TENANT_ENV" in
   staging) INSTANCE=staging; ENDPOINT="https://cp.staging.${PLATFORM_DOMAIN}/api/bctone/usage" ;;
@@ -125,6 +138,19 @@ if [[ $ENABLE -eq 1 ]]; then
       odoo_cli -i "$BRAND_MODULE" --stop-after-init --log-level=warn
       [[ "$(pgq "SELECT state FROM ir_module_module WHERE name = '${BRAND_MODULE}'" "$DB_NAME")" == installed ]] \
         || die "${BRAND_MODULE} gagal di-install"
+    fi
+  fi
+  # modul BCTOne paket: hanya bila image punya /opt/odoo/addons/bctone; DB dengan custom_accounting_* → blocker
+  if [[ ${#PACK_MODULES[@]} -gt 0 ]]; then
+    if docker exec "$POOL_CONTAINER" test -d /opt/odoo/addons/bctone; then
+      legacy="$([[ $DB_EXISTS -eq 1 ]] && pgq "SELECT string_agg(name, ',') FROM ir_module_module WHERE state = 'installed' AND name LIKE 'custom\_accounting%'" "$DB_NAME" || true)"
+      if [[ -n "$legacy" ]]; then
+        block "DB memakai ${legacy}: modul keuangan BCTOne tidak dipasang (bentrok menu Akuntansi)"
+      else
+        PACK_MODULES+=("${BCTONE_FINANCE[@]}" "${BCTONE_VERTICAL[@]}")
+      fi
+    else
+      log "LEWATI: modul bctone_* tidak ada di image ${POOL} (naikkan odoo-image dulu)"
     fi
   fi
   # paket industri: hanya modul yang belum ter-install (tidak pernah -u otomatis)
