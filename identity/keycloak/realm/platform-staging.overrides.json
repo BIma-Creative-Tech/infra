@@ -5,6 +5,7 @@
     "Contoh pemakaian W2 (setelah uji S1 di staging): {\"realm\": {\"organizationsEnabled\": true}} — staging dulu, prod menyusul lewat platform.json."
   ],
   "realm": {
-    "organizationsEnabled": true
+    "organizationsEnabled": true,
+    "displayName": "BCTOne Staging"
   }
 }
