@@ -12,7 +12,7 @@ x-hardening: &hardening
   # Image di-pin DI SINI di git (tag + digest), bukan di .env: tag bukan secret, deploy = PR, rollback = revert PR.
   # Dibangun CI repo control-plane (main 9643cc8 = kode 6eb0052 + base Node 24.24.0). CONTROL_PLANE_TAG di .env tidak dipakai lagi.
   # Riwayat: 2026-11-03 6 jenis usaha /daftar (migrasi 0011 aditif, dispatcher 1.5.0, BCTONE_REGISTER_ENABLED=1); f5399fc klien bebas tagihan.
-  image: ghcr.io/bima-creative-tech/control-plane:sha-6363d98a2085@sha256:19c47007d45039326dd5bc4ba2a3aed756d584428ea6b7f6a628acf353fefe72
+  image: ghcr.io/bima-creative-tech/control-plane:sha-49e7fc7796d8@sha256:550e4de5febf5278aa5c19a26cea46b4089335d7e0d7ba1fb674ac977131316e
   env_file:
     - .env
   user: "1001:1001"
