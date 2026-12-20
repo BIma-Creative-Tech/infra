@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
 # Ingest raw data mart (ADR 0016 #1): DB Odoo <slug>_<env> → schema raw_<slug>_<env> di DB `datamart`.
-#   datamart/ingest.sh <slug> <env>        (root; dipanggil datamart-refresh.sh)
-# Setiap tabel = datamart/ingest/<slug>/<tabel>.sql (SELECT eksplisit) + DDL di _ddl.sql.
+#   datamart/ingest.sh <slug> <env> [<db> <profile>]   (root; dipanggil datamart-refresh.sh)
+#   <db> default <slug>_<env>; <profile> default <slug> (direktori datamart/ingest/<profile>, mis. `_pos` untuk
+#   tenant BCTOne fnb/retail yang ditemukan otomatis dari control-plane). Slug boleh '-' (slug control-plane); nama
+#   schema memakai '_' (raw_<slug_>_<env>), kolom client_slug di mart tetap slug asli (dbt union_tenants).
+# Setiap tabel = datamart/ingest/<profile>/<tabel>.sql (SELECT eksplisit) + DDL di _ddl.sql.
 # COPY TO STDOUT dari DB sumber (psql superuser via peer di container postgres, seperti backup.sh), lalu
 # SATU transaksi di datamart: CREATE SCHEMA/TABLE IF NOT EXISTS → TRUNCATE → COPY … FROM STDIN (data inline).
 # Gagal di tengah = rollback, raw lama tetap. Baris terakhir: RESULT …
 set -euo pipefail
 umask 077
-slug=${1:?pemakaian: ingest.sh <slug> <env>}
-env=${2:?pemakaian: ingest.sh <slug> <env>}
-[[ "$slug" =~ ^[a-z0-9_]{3,30}$ && "$env" =~ ^(prod|demo|staging)$ ]] || { echo "slug/env tidak valid" >&2; exit 2; }
+slug=${1:?pemakaian: ingest.sh <slug> <env> [<db> <profile>]}
+env=${2:?pemakaian: ingest.sh <slug> <env> [<db> <profile>]}
+src_db=${3:-${slug}_${env}}
+profile=${4:-$slug}
+[[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{2,29}$ && "$env" =~ ^(prod|demo|staging)$ && "$src_db" =~ ^[a-z0-9_]{3,63}$ \
+   && "$profile" =~ ^_?[a-z0-9_]{3,30}$ ]] || { echo "slug/env/db/profile tidak valid" >&2; exit 2; }
 here=$(cd "$(dirname "$0")" && pwd)
-dir="$here/ingest/$slug"
-src_db="${slug}_${env}"
-schema="raw_${slug}_${env}"
+dir="$here/ingest/$profile"
+schema="raw_${slug//-/_}_${env}"
 [[ -f "$dir/_ddl.sql" ]] || { echo "tidak ada $dir/_ddl.sql" >&2; exit 2; }
 
 psql_src() { docker exec -i postgres psql -U postgres -d "$src_db" -v ON_ERROR_STOP=1 -X -q "$@"; }
