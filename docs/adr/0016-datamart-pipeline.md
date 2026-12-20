@@ -70,3 +70,17 @@
   (sudah dianggarkan di ADR 0004).
 - Rollback: `systemctl disable --now datamart-refresh.timer`; `DROP SCHEMA mart, raw_* CASCADE` (DB `datamart`
   tidak dipakai layanan lain); hapus env `DATAMART_URL` dari control-plane (dashboard kembali "Belum ada data").
+
+## Addendum 2026-12-20 — profil `_pos` & tenant BCTOne otomatis (Dashboard Penjualan)
+
+Keputusan owner 2026-12-20: dashboard control-plane menyesuaikan bisnis klien; fnb/retail mendapat Dashboard Penjualan.
+
+- `datamart-refresh.sh` menemukan tenant control-plane ber-`clients.industry` fnb/retail (DB `control_plane` → env
+  `prod`, `control_plane_staging` → env `staging`; satu environment per klien, prod > demo > staging) dan meng-ingest
+  dengan profil `ingest/_pos/` dari `environments.db_name`. Tenant statis `DATAMART_TENANTS` tetap (profil = slug).
+- `ingest.sh <slug> <env> [<db> <profile>]`; slug boleh '-' (schema `raw_<slug_>_<env>`, `client_slug` mart = slug asli).
+  Daftar tenant diteruskan ke dbt lewat `--vars` (var `tenants` di dbt_project.yml hanya default).
+- Profil `_pos`: transaksi POS & Sales Order 400 hari, baris, pembayaran, outlet, produk (nama/kategori), stok internal +
+  minimum reorder, user (can_see_value = manajer POS/penjualan/akuntan/admin). Tanpa data pelanggan (minimisasi PDP).
+- Mart baru (RLS client, sama dengan mart lain): `mart_sales_order`, `mart_sales_line`, `mart_sales_payment`,
+  `mart_stock_level`. Tabel profil `_pos` belum ber-tenant → view staging kosong (`union_tenants(…, empty=…)`).
