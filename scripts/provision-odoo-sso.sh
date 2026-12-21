@@ -10,7 +10,8 @@
 #   --rotate-secret regenerasi secret client di Keycloak lalu tulis file (efektif tanpa restart pool).
 #   --signup        auth_signup.invitation_scope (default b2b = hanya undangan). b2c hanya untuk tenant yang memang
 #                   membuka pendaftaran publik (mis. portal anggota asosiasi); staf tetap lewat SSO. Selalu sebut ulang
-#                   saat menjalankan ulang, kalau tidak dikembalikan ke b2b.
+#                   saat menjalankan ulang, kalau tidak dikembalikan ke b2b. Juga website.auth_signup_uninvited (bila
+#                   modul website terpasang; nilainya menimpa ICP) — jalankan ulang setelah website dipasang.
 #   --disable       provider Odoo Allowed OFF + client Keycloak enabled=false. Tidak menghapus apa pun.
 #   --dry-run       hanya GET Admin REST + SELECT psql + docker exec baca; mencetak rencana. Tidak menulis apa pun.
 #   --skip-smoke    lewati uji /web/login + /sh_auth_oidc/authorize (mis. router Traefik tenant belum dibuat).
@@ -371,6 +372,10 @@ else
       icp_now="$(pgq "SELECT coalesce(json_object_agg(key, value), '{}') FROM ir_config_parameter WHERE key IN ('auth_signup.invitation_scope', 'auth_oauth.authorization_header')" "$DB_NAME")"
       prov_now="$(pgq "SELECT coalesce(json_agg(row_to_json(p) ORDER BY p.id), '[]') FROM auth_oauth_provider p" "$DB_NAME")"
       legacy="$(pgq "SELECT count(*) FROM ir_config_parameter WHERE key LIKE '${OIDC_LEGACY_SECRET_ICP_PREFIX//_/\\_}%'" "$DB_NAME")"
+      if [[ "$(pgq "SELECT count(*) FROM information_schema.columns WHERE table_name = 'website' AND column_name = 'auth_signup_uninvited'" "$DB_NAME")" == 1 ]]; then
+        w_diff="$(pgq "SELECT count(*) FROM website WHERE auth_signup_uninvited IS DISTINCT FROM '${SIGNUP}'" "$DB_NAME")"
+        [[ "$w_diff" == 0 ]] || change "website auth_signup_uninvited=${SIGNUP} (${w_diff} website)" || true
+      fi
       while IFS= read -r line; do
         [[ -n "$line" ]] || continue
         if [[ "$line" == PROVIDER_ID=* ]]; then PROVIDER_ID="${line#PROVIDER_ID=}"; else change "$line" || true; fi
@@ -448,6 +453,12 @@ if legacy:
     legacy.unlink()
     changed += 1
     print('CHANGE ICP legacy client_secret: %d dihapus' % n)
+# Odoo 20 website: website.auth_signup_uninvited menimpa ICP (website/models/res_users.py) → samakan dengan --signup.
+if 'website' in env and 'auth_signup_uninvited' in env['website']._fields:
+    for w in env['website'].search([('auth_signup_uninvited', '!=', '${SIGNUP}')]):
+        w.auth_signup_uninvited = '${SIGNUP}'
+        changed += 1
+        print('CHANGE website %d: auth_signup_uninvited=${SIGNUP}' % w.id)
 env.cr.commit()
 print('PROVIDER_ID=%d' % mine.id)
 print('SHELL_CHANGED=%d' % changed)
