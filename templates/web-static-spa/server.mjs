@@ -8,6 +8,13 @@ import { extname, join, normalize, sep } from "node:path";
 
 const ROOT = "/app/dist";
 const PORT = Number(process.env.PORT || 3000);
+// ASSET_REDIRECTS="/uploads/=https://cms.example.com/uploads/;..." : paths the site expects on its own host but that
+// live on another host (e.g. CMS uploads when the SPA and its API share a host in production). 302, query kept.
+const REDIRECTS = String(process.env.ASSET_REDIRECTS || "")
+  .split(";")
+  .map((r) => r.split("="))
+  .filter(([from, to]) => from && from.startsWith("/") && /^https:\/\/[^/]+\//.test(to || ""))
+  .map(([from, to]) => [from, to]);
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png",
@@ -40,6 +47,13 @@ createServer(async (req, res) => {
   if (pathname === "/api/health") {
     res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end('{"status":"ok"}');
     return;
+  }
+  for (const [from, to] of REDIRECTS) {
+    if (pathname.startsWith(from)) {
+      const rest = new URL(req.url, "http://x");
+      res.writeHead(302, { Location: to + rest.pathname.slice(from.length) + rest.search, "Cache-Control": "no-cache" }).end();
+      return;
+    }
   }
   let path = normalize(join(ROOT, pathname));
   if (path !== ROOT && !path.startsWith(ROOT + sep)) {
