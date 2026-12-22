@@ -8,6 +8,18 @@ file `VERSION`.
 
 ## [Unreleased]
 
+### Added
+- 2026-12-22 BCTOne (ADR 0019) dispatcher **1.6.0**, keputusan owner untuk 15 modul hasil sync Athera
+  (odoo-addons-bctone 73ec0d4): `bctone_tenant_config` `args.pack` + 5 pack vertikal — `hotel` (sales, POS + restoran,
+  stock; bctone_fnb/hotel/hotel_pos), `rental` (sales, stock; bctone_sale_recurring/rental/rental_recurring/
+  rental_fleet), `perkebunan` (stock, sales, purchase, hr; bctone_plantation), `laundry` (POS, sales, stock;
+  bctone_laundry), `logistik` (stock, sales, purchase; bctone_3pl + bctone_stock_barcode). `bctone_stock_barcode` juga
+  di pack retail/distribusi/manufaktur. Baru `args.addons` (`["payroll"]` → `--addon payroll`: bctone_payroll +
+  l10n_id_payroll + payroll_attendance + payroll_holidays, + plantation_payroll di perkebunan) dan `args.non_pkp`
+  (`--non-pkp`: bctone_l10n_id_pkp + company utama Tidak Kena PPN; satu arah). Aditif: pack lama tetap, kecuali
+  barcode. Pasang dispatcher via role `infra_jobs` sebelum CP mengirim pack/arg baru. `bctone_consolidation` tetap
+  manual.
+
 ### Removed
 - 2026-12-19: Odoo 19 pools (`odoo-pool-a`, `odoo-staging`) and their stacks/submodules (#125–#128).
 - 2026-12-19: erajaya-loyalty staging — stack files, expiry timer role, CrowdSec appsec exclusions, networks
