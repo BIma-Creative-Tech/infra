@@ -847,7 +847,7 @@ class TestPhase1Fixtures(unittest.TestCase):
             self.assertGreaterEqual(len([c for c in FX["invalid"] if c.get("job", {}).get("type") == t]), 3, t)
 
     def test_scripts_map_and_versions(self) -> None:
-        self.assertEqual(ij.VERSION, "1.5.0")
+        self.assertEqual(ij.VERSION, "1.6.0")
         self.assertEqual(set(ij.VALIDATORS), set(ALL_TYPES))
         self.assertEqual(set(ij.SCRIPTS), set(ALL_TYPES))
         self.assertTrue(set(ALL_TYPES) - {"dry_run"} <= set(ij.DEFAULT_TIMEOUTS))
@@ -1032,7 +1032,7 @@ class TestBctoneTenantConfig(unittest.TestCase):
         self.assertEqual(ij.SCRIPTS["bctone_tenant_config"], "bctone-tenant-config.sh")
         self.assertEqual(ij.DEFAULT_TIMEOUTS["bctone_tenant_config"], 900)
         self.assertEqual(ij.DEFAULT_QUOTA["bctone_tenant_config_per_hour"], 30)
-        self.assertEqual(ij.VERSION, "1.5.0")
+        self.assertEqual(ij.VERSION, "1.6.0")
 
     def test_metric_order_is_canonical(self) -> None:
         job = self.job({"plan": "bctone-free", "enabled": True, "limits": {"trx_per_month": 300, "users": 1}})
@@ -1060,6 +1060,28 @@ class TestBctoneTenantConfig(unittest.TestCase):
                 self.job({"plan": "bctone-umkm", "enabled": True, "pack": bad})
         with self.assertRaises(ij.Reject):
             self.job({"plan": "bctone-umkm", "enabled": False, "pack": "retail"})
+
+    def test_new_packs(self) -> None:
+        self.assertEqual(ij.BCTONE_PACKS[8:], ("hotel", "rental", "perkebunan", "laundry", "logistik"))
+
+    def test_addons_and_non_pkp(self) -> None:
+        job = self.job({"plan": "bctone-bisnis", "enabled": True, "pack": "perkebunan", "addons": ["payroll"],
+                        "non_pkp": True, "limits": {"users": 5}})
+        self.assertEqual(ij.build_argv(self.CFG, job, False)[3:],
+                         ["--plan", "bctone-bisnis", "--pack", "perkebunan", "--addon", "payroll", "--non-pkp",
+                          "--limit", "users=5"])
+        job = self.job({"plan": "bctone-bisnis", "enabled": True, "addons": [], "non_pkp": False})
+        self.assertEqual(ij.build_argv(self.CFG, job, False)[3:], ["--plan", "bctone-bisnis"])
+        for bad in ("payroll", ["payroll", "payroll"], ["gaji"], [1], None, {"payroll": True}):
+            with self.subTest(bad=bad), self.assertRaises(ij.Reject):
+                self.job({"plan": "bctone-bisnis", "enabled": True, "addons": bad})
+        for bad in ("true", 1, None):
+            with self.subTest(bad=bad), self.assertRaises(ij.Reject):
+                self.job({"plan": "bctone-bisnis", "enabled": True, "non_pkp": bad})
+        for args in ({"addons": ["payroll"]}, {"non_pkp": True}):
+            with self.subTest(args=args), self.assertRaises(ij.Reject):
+                self.job({"plan": "bctone-bisnis", "enabled": False, **args})
+        self.job({"plan": "bctone-bisnis", "enabled": False, "non_pkp": False})
 
     def test_limit_bounds(self) -> None:
         self.job({"plan": "bctone-umkm", "enabled": True, "limits": {"omzet_per_month": 0}})

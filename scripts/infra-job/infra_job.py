@@ -43,7 +43,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 
 # ------------------------------------------------------------------------------------------------ konstanta (kontrak)
 # Instance → env yang boleh disentuh + user host penulis job.
@@ -145,7 +145,10 @@ BCTONE_PLANS = ("bctone-free", "bctone-umkm", "bctone-bisnis")
 BCTONE_METRICS = ("users", "devices", "outlets", "trx_per_month", "omzet_per_month", "ai_prompts_per_day")
 BCTONE_LIMIT_MAX = 999_999_999_999
 # = control-plane job-contract BCTONE_PACK_ARGS; modul per pack di scripts/bctone-tenant-config.sh
-BCTONE_PACKS = ("fnb", "retail", "jasa", "bengkel", "distribusi", "manufaktur", "kecantikan", "lainnya")
+BCTONE_PACKS = ("fnb", "retail", "jasa", "bengkel", "distribusi", "manufaktur", "kecantikan", "lainnya",
+                "hotel", "rental", "perkebunan", "laundry", "logistik")
+# = control-plane job-contract BCTONE_ADDON_ARGS (modul katalog di luar pack; modul Odoo-nya di skrip)
+BCTONE_ADDONS = ("payroll",)
 APPROVE_ENVS = ("prod", "demo")  # kc_realm_sync apply di env ini wajib args.approve=true
 MAX_HOSTS = 5
 
@@ -713,10 +716,12 @@ def v_tenant_state(job: Job, args: dict[str, Any]) -> None:
 
 
 def v_bctone_tenant_config(job: Job, args: dict[str, Any]) -> None:
-    """ADR 0019: {plan, enabled, limits?, pack?}. pack = paket modul industri (BCTONE_PACKS), hanya bila enabled.
+    """ADR 0019: {plan, enabled, limits?, pack?, addons?, non_pkp?}. pack = paket modul industri (BCTONE_PACKS),
+    addons = add-on katalog (BCTONE_ADDONS, tanpa duplikat), non_pkp = company "Tidak Kena PPN"; ketiganya hanya bila
+    enabled.
     limits = objek metrik → int 0..BCTONE_LIMIT_MAX (metrik tanpa nilai =
     tanpa batas). Nonaktif (enabled=false) memicu alert (tenant berhenti ditegakkan kuotanya)."""
-    _keys(args, {"plan", "enabled"}, {"limits", "pack"}, "args")
+    _keys(args, {"plan", "enabled"}, {"limits", "pack", "addons", "non_pkp"}, "args")
     _deny_platform(job)
     job.args["plan"] = _enum(args, "plan", BCTONE_PLANS, "args.plan")
     job.args["enabled"] = _bool(args, "enabled", "args.enabled")
@@ -737,6 +742,18 @@ def v_bctone_tenant_config(job: Job, args: dict[str, Any]) -> None:
         if not job.args["enabled"]:
             raise Reject("rejected_validation", "args.pack tidak berlaku bila enabled=false")
         job.args["pack"] = _enum(args, "pack", BCTONE_PACKS, "args.pack")
+    if "addons" in args:
+        addons = args["addons"]
+        if not job.args["enabled"]:
+            raise Reject("rejected_validation", "args.addons tidak berlaku bila enabled=false")
+        if (not isinstance(addons, list) or any(type(a) is not str or a not in BCTONE_ADDONS for a in addons)
+                or len(set(addons)) != len(addons)):
+            raise Reject("rejected_validation", "args.addons tidak valid")
+        job.args["addons"] = [a for a in BCTONE_ADDONS if a in addons]  # urutan tetap → argv deterministik
+    if "non_pkp" in args:
+        job.args["non_pkp"] = _bool(args, "non_pkp", "args.non_pkp")
+        if job.args["non_pkp"] and not job.args["enabled"]:
+            raise Reject("rejected_validation", "args.non_pkp tidak berlaku bila enabled=false")
     job.pre_dry_run = not job.dry_run
     if not job.args["enabled"] and not job.dry_run:
         job.alert_reason = "bctone_tenant_config enabled=false"
@@ -833,6 +850,10 @@ def build_argv(cfg: Config, job: Job, dry: bool) -> list[str]:
         argv += ["--plan", a["plan"]]
         if "pack" in a:
             argv += ["--pack", a["pack"]]
+        for addon in a.get("addons", []):
+            argv += ["--addon", addon]
+        if a.get("non_pkp"):
+            argv.append("--non-pkp")
         for m, v in a["limits"].items():
             argv += ["--limit", f"{m}={v}"]
         if not a["enabled"]:

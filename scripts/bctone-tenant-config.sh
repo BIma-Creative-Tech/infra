@@ -2,7 +2,8 @@
 # Konfigurasi tenant BCTOne self-serve (job `bctone_tenant_config`, ADR 0019 #3/#4). IDEMPOTEN.
 #
 #   scripts/bctone-tenant-config.sh <slug> <prod|demo|staging> --plan <bctone-free|bctone-umkm|bctone-bisnis>
-#       [--pack <fnb|retail|jasa|bengkel|distribusi|manufaktur|kecantikan|lainnya>] [--limit <metric>=<int> ...] [--disable] [--dry-run]
+#       [--pack <fnb|retail|jasa|bengkel|distribusi|manufaktur|kecantikan|lainnya|hotel|rental|perkebunan|laundry|logistik>]
+#       [--addon payroll ...] [--non-pkp] [--limit <metric>=<int> ...] [--disable] [--dry-run]
 #
 # Prasyarat: DB <slug>_<env> sudah ada (job odoo_db_provision) dan submodule addons/shared pool memuat
 # sh_bct_tenant_agent >= 19.0.1.1.0. Slug `platform` ditolak (exit 3).
@@ -12,7 +13,11 @@
 #     hanya modul Odoo CE yang ada di image pool). Modul yang sudah ter-install tidak disentuh (tanpa -u).
 #     Juga bctone_brand (tampilan BCTOne) bila ada di image pool; tanpa modul itu dilewati dengan log.
 #     Paket juga memasang modul produk BCTOne (BCTONE_FINANCE + vertikal: fnb→bctone_fnb, retail→bctone_retail,
-#     jasa→bctone_helpdesk) bila image punya /opt/odoo/addons/bctone; DB dengan custom_accounting_* → blocker.
+#     jasa→bctone_helpdesk, …; lihat BCTONE_VERTICAL) bila image punya /opt/odoo/addons/bctone; DB dengan
+#     custom_accounting_* → blocker.
+#     --addon payroll: modul katalog "Penggajian" (bctone_payroll + PPh 21/BPJS + lembur absensi + cuti; di pack
+#     perkebunan juga upah borongan). --non-pkp: bctone_l10n_id_pkp + company utama "Tidak Kena PPN" (vat_disabled);
+#     satu arah — tanpa --non-pkp status PKP tidak disentuh (kembali ke PKP = manual oleh konsultan).
 #  2. kunci HMAC per tenant = HMAC-SHA256(master, "bctone-usage:<slug>") (sama dengan control-plane
 #     src/lib/usage-ingest.ts tenantUsageKey). Master: /etc/infra-jobs/bctone-usage-<instance>.secret (600 root, di luar
 #     git; nilai sama dengan USAGE_INGEST_SECRET CP instance itu). Ditulis ke <pool>/secrets/oidc/bct-usage.<db>
@@ -38,19 +43,26 @@ METRICS=(users devices outlets trx_per_month omzet_per_month ai_prompts_per_day)
 refuse() { echo "ERROR: DITOLAK: $*" >&2; exit 3; }
 
 usage() {
-  echo "pemakaian: $0 <slug> <prod|demo|staging> --plan <bctone-free|bctone-umkm|bctone-bisnis> [--limit m=n ...] [--disable] [--dry-run]" >&2
+  echo "pemakaian: $0 <slug> <prod|demo|staging> --plan <bctone-free|bctone-umkm|bctone-bisnis> [--pack <pack>] [--addon payroll ...] [--non-pkp] [--limit m=n ...] [--disable] [--dry-run]" >&2
   exit 2
 }
 [[ $EUID -eq 0 ]] || die "harus root"
 [[ $# -ge 2 ]] || usage
 validate_slug_env "$1" "$2"; shift 2
 [[ "$SLUG" != "$PLATFORM_SLUG" ]] || refuse "slug ${PLATFORM_SLUG} bukan tenant BCTOne"
-PLAN=""; ENABLE=1; PACK=""
+PLAN=""; ENABLE=1; PACK=""; NON_PKP=0
+ADDONS=()
 declare -A LIMIT=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --plan) [[ $# -ge 2 ]] || usage; PLAN="$2"; shift 2 ;;
     --pack) [[ $# -ge 2 ]] || usage; PACK="$2"; shift 2 ;;
+    --addon)
+      [[ $# -ge 2 ]] || usage
+      case "$2" in payroll) ;; *) die "--addon harus payroll" ;; esac
+      [[ " ${ADDONS[*]} " != *" $2 "* ]] || die "--addon $2 duplikat"
+      ADDONS+=("$2"); shift 2 ;;
+    --non-pkp) NON_PKP=1; shift ;;
     --limit)
       [[ $# -ge 2 ]] || usage
       [[ "$2" =~ ^([a-z_]{1,32})=(0|[1-9][0-9]{0,11})$ ]] || die "--limit harus <metric>=<int>"
@@ -74,7 +86,13 @@ case "$PACK" in
   manufaktur) PACK_MODULES=(l10n_id mrp stock sale_management purchase) ;;
   kecantikan) PACK_MODULES=(l10n_id point_of_sale stock) ;;
   lainnya) PACK_MODULES=(l10n_id sale_management project) ;;
-  *) die "--pack harus fnb|retail|jasa|bengkel|distribusi|manufaktur|kecantikan|lainnya" ;;
+  # owner 2026-12-22: 5 pack vertikal dari modul Athera (odoo-addons-bctone 73ec0d4)
+  hotel) PACK_MODULES=(l10n_id sale_management point_of_sale pos_restaurant stock) ;;
+  rental) PACK_MODULES=(l10n_id sale_management stock) ;;
+  perkebunan) PACK_MODULES=(l10n_id stock sale_management purchase hr) ;;
+  laundry) PACK_MODULES=(l10n_id point_of_sale sale_management stock) ;;
+  logistik) PACK_MODULES=(l10n_id stock sale_management purchase) ;;
+  *) die "--pack harus fnb|retail|jasa|bengkel|distribusi|manufaktur|kecantikan|lainnya|hotel|rental|perkebunan|laundry|logistik" ;;
 esac
 # Modul produk BCTOne (odoo-addons-bctone, /opt/odoo/addons/bctone di image) — owner 2026-12-20: semua paket memakai
 # stack keuangan BCTOne (app Keuangan, Akuntansi, Aset, Anggaran + laporan, follow-up, deferred, PPh Final) + modul
@@ -85,9 +103,28 @@ case "$PACK" in
   fnb) BCTONE_VERTICAL=(bctone_fnb) ;;
   retail) BCTONE_VERTICAL=(bctone_retail) ;;
   jasa) BCTONE_VERTICAL=(bctone_helpdesk) ;;
+  # owner 2026-12-22: scan barcode gudang di pack dengan stok besar; 5 pack vertikal baru
+  hotel) BCTONE_VERTICAL=(bctone_fnb bctone_hotel bctone_hotel_pos) ;;
+  rental) BCTONE_VERTICAL=(bctone_sale_recurring bctone_rental bctone_rental_recurring bctone_rental_fleet) ;;
+  perkebunan) BCTONE_VERTICAL=(bctone_plantation) ;;
+  laundry) BCTONE_VERTICAL=(bctone_laundry) ;;
+  logistik) BCTONE_VERTICAL=(bctone_3pl bctone_stock_barcode) ;;
   *) BCTONE_VERTICAL=() ;;
 esac
+case "$PACK" in retail|distribusi|manufaktur) BCTONE_VERTICAL+=(bctone_stock_barcode) ;; esac
+# Add-on katalog (control-plane MODULES): modul bctone_* tambahan, lepas dari pack.
+BCTONE_ADDON=()
+for a in "${ADDONS[@]}"; do
+  case "$a" in
+    payroll)
+      BCTONE_ADDON+=(bctone_payroll bctone_l10n_id_payroll bctone_payroll_attendance bctone_payroll_holidays)
+      [[ "$PACK" != perkebunan ]] || BCTONE_ADDON+=(bctone_plantation_payroll) ;;
+  esac
+done
+PKP_MODULE=bctone_l10n_id_pkp
+[[ $NON_PKP -eq 0 ]] || BCTONE_ADDON+=("$PKP_MODULE")
 [[ -z "$PACK" || $ENABLE -eq 1 ]] || die "--pack tidak berlaku dengan --disable"
+[[ ${#ADDONS[@]} -eq 0 && $NON_PKP -eq 0 || $ENABLE -eq 1 ]] || die "--addon/--non-pkp tidak berlaku dengan --disable"
 case "$TENANT_ENV" in
   staging) INSTANCE=staging; ENDPOINT="https://cp.staging.${PLATFORM_DOMAIN}/api/bctone/usage" ;;
   *) INSTANCE=prod; ENDPOINT="https://cp.${PLATFORM_DOMAIN}/api/bctone/usage" ;;
@@ -153,6 +190,16 @@ if [[ $ENABLE -eq 1 ]]; then
       log "LEWATI: modul bctone_* tidak ada di image ${POOL} (naikkan odoo-image dulu)"
     fi
   fi
+  # add-on katalog (--addon/--non-pkp): diminta eksplisit → modul tidak ada di image = blocker
+  if [[ ${#BCTONE_ADDON[@]} -gt 0 ]]; then
+    for m in "${BCTONE_ADDON[@]}"; do
+      if docker exec "$POOL_CONTAINER" test -f "/opt/odoo/addons/bctone/${m}/__manifest__.py"; then
+        PACK_MODULES+=("$m")
+      else
+        block "${m} tidak ada di image ${POOL} (naikkan odoo-image dulu)"
+      fi
+    done
+  fi
   # paket industri: hanya modul yang belum ter-install (tidak pernah -u otomatis)
   if [[ ${#PACK_MODULES[@]} -gt 0 ]]; then
     missing=()
@@ -162,14 +209,14 @@ if [[ $ENABLE -eq 1 ]]; then
     done
     if [[ ${#missing[@]} -gt 0 ]]; then
       csv="$(IFS=,; echo "${missing[*]}")"
-      if change "install pack ${PACK}: ${csv} (one-off --stop-after-init)"; then
+      if change "install pack ${PACK:--}$([[ ${#ADDONS[@]} -gt 0 || $NON_PKP -eq 1 ]] && echo " + add-on"): ${csv} (one-off --stop-after-init)"; then
         odoo_cli -i "$csv" --stop-after-init --log-level=warn
         for m in "${missing[@]}"; do
           [[ "$(pgq "SELECT state FROM ir_module_module WHERE name = '${m}'" "$DB_NAME")" == installed ]] || die "modul ${m} gagal di-install"
         done
       fi
     else
-      log "pack ${PACK}: semua modul sudah ter-install"
+      log "pack ${PACK:--}: semua modul sudah ter-install"
     fi
   fi
   if [[ -n "$ver" ]] && ! version_ge "$ver" "$MIN_MODULE"; then
@@ -234,6 +281,18 @@ for key, value in want.items():
         print('CFG_CHANGE %s: %s -> %s' % (key, cur or '-', value or '-'))
         if not dry:
             icp_set(key, value)
+# --non-pkp: company utama Indonesia → "Tidak Kena PPN" (vat_disabled). Hanya setelah bctone_l10n_id_pkp
+# ter-install: tanpa modul itu CE mematikan SEMUA pajak penjualan (termasuk PBJT). Satu arah, tidak pernah dibalik.
+if ${NON_PKP} == 1:
+    pkp = env['ir.module.module'].sudo().search([('name', '=', '${PKP_MODULE}'), ('state', '=', 'installed')])
+    if not pkp:
+        print('CFG_PLAN company: Tidak Kena PPN setelah install ${PKP_MODULE}')
+    for company in env['res.company'].sudo().search([('parent_id', '=', False)]) if pkp else []:
+        if company.country_code == 'ID' and company.vat_disabled_available and not company.vat_disabled:
+            n += 1
+            print('CFG_CHANGE company %s: PKP -> Tidak Kena PPN' % company.id)
+            if not dry:
+                company.vat_disabled = True
 if dry or not n:
     env.cr.rollback()
 else:
@@ -242,7 +301,8 @@ else:
 print('CFG_RESULT changed=%d' % n)
 PY
 )" || { echo "$out" | tail -n 30 >&2; die "odoo shell gagal"; }
-  { grep '^CFG_CHANGE ' <<<"$out" || true; } | sed 's/^CFG_CHANGE /ICP /' | while IFS= read -r line; do
+  { grep '^CFG_PLAN ' <<<"$out" || true; } | sed 's/^CFG_PLAN /PLAN: /' | while IFS= read -r line; do log "$line"; done
+  { grep '^CFG_CHANGE ' <<<"$out" || true; } | sed "s/^CFG_CHANGE \(company\)/\1/; s/^CFG_CHANGE /ICP /" | while IFS= read -r line; do
     if [[ $DRY -eq 1 ]]; then log "PLAN: ${line}"; else log "UBAH: ${line}"; fi
   done
   n="$(sed -n 's/^CFG_RESULT changed=\([0-9]*\)$/\1/p' <<<"$out" | tail -n1)"
