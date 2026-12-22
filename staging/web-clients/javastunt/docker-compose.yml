@@ -29,7 +29,7 @@ services:
   web:
     <<: *hardening
     # Tag/digest di-pin (skrip menolak `latest` dan referensi tanpa tag/digest — CLAUDE.md §0.12).
-    image: web-javastunt:443c72f88d26-stg
+    image: web-javastunt:e7aa80547568-stg
     # Nama container = host backend di service Traefik (http://web-<slug>-<env>:3000).
     container_name: ${WEB_CONTAINER:?WEB_CONTAINER wajib (web-<slug>-<env>)}
     environment:
