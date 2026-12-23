@@ -11,7 +11,8 @@
 #  1. install sh_bct_tenant_agent (one-off --stop-after-init) bila belum (menarik `account`); --disable tidak meng-install.
 #     --pack: modul paket industri ikut di-install (daftar per pack di `case "$PACK"` di bawah; semua + l10n_id,
 #     hanya modul Odoo CE yang ada di image pool). Modul yang sudah ter-install tidak disentuh (tanpa -u).
-#     Juga bctone_brand (tampilan BCTOne) bila ada di image pool; tanpa modul itu dilewati dengan log.
+#     Juga modul tampilan UI_MODULES (bctone_brand, bctone_chatter_bottom) bila ada di image pool, dengan atau tanpa
+#     --pack; tanpa modul itu dilewati dengan log.
 #     Paket juga memasang modul produk BCTOne (BCTONE_FINANCE + vertikal: fnb→bctone_fnb, retail→bctone_retail,
 #     jasa→bctone_helpdesk, …; lihat BCTONE_VERTICAL) bila image punya /opt/odoo/addons/bctone; DB dengan
 #     custom_accounting_* → blocker.
@@ -39,6 +40,9 @@ MIN_MODULE=19.0.1.1.0
 # Tampilan BCTOne (logo login, favicon, judul, footer email; default Indonesia/IDR/Asia/Jakarta) — platform addons
 # odoo-addons-athera, owner 2026-12-20: hanya tenant BCTOne baru (skrip ini), tidak di tenant lama.
 BRAND_MODULE=bctone_brand
+# Modul tampilan untuk semua tenant BCTOne baru: <dir addons di image>/<modul>. owner 2026-12-23: chatter di bawah form
+# (odoo-addons-bctone, dari athera_chatter_bottom), sama dengan ERP prod (Expomedia, bct, demo).
+UI_MODULES=("platform/${BRAND_MODULE}" "bctone/bctone_chatter_bottom")
 METRICS=(users devices outlets trx_per_month omzet_per_month ai_prompts_per_day)
 refuse() { echo "ERROR: DITOLAK: $*" >&2; exit 3; }
 
@@ -165,18 +169,20 @@ if [[ $ENABLE -eq 1 ]]; then
       [[ -n "$ver" ]] || die "${MODULE} gagal di-install"
     fi
   fi
-  # brand BCTOne: install sekali bila ada di image pool; image lama tanpa modul → dilewati (bukan blocker)
-  brand_state="$([[ $DB_EXISTS -eq 1 ]] && pgq "SELECT state FROM ir_module_module WHERE name = '${BRAND_MODULE}'" "$DB_NAME" || true)"
-  if [[ "$brand_state" != installed ]]; then
-    brand_avail="$(docker exec "$POOL_CONTAINER" sh -c "test -f /opt/odoo/addons/platform/${BRAND_MODULE}/__manifest__.py && echo yes" || true)"
-    if [[ "$brand_avail" != yes ]]; then
-      log "LEWATI: ${BRAND_MODULE} tidak ada di image ${POOL} (naikkan odoo-image dulu)"
-    elif change "install ${BRAND_MODULE} (one-off --stop-after-init)"; then
-      odoo_cli -i "$BRAND_MODULE" --stop-after-init --log-level=warn
-      [[ "$(pgq "SELECT state FROM ir_module_module WHERE name = '${BRAND_MODULE}'" "$DB_NAME")" == installed ]] \
-        || die "${BRAND_MODULE} gagal di-install"
+  # modul tampilan (brand, chatter bawah): install sekali bila ada di image pool; image lama tanpa modul → dilewati
+  for ui in "${UI_MODULES[@]}"; do
+    ui_mod="${ui#*/}"
+    ui_state="$([[ $DB_EXISTS -eq 1 ]] && pgq "SELECT state FROM ir_module_module WHERE name = '${ui_mod}'" "$DB_NAME" || true)"
+    [[ "$ui_state" != installed ]] || continue
+    ui_avail="$(docker exec "$POOL_CONTAINER" sh -c "test -f /opt/odoo/addons/${ui}/__manifest__.py && echo yes" || true)"
+    if [[ "$ui_avail" != yes ]]; then
+      log "LEWATI: ${ui_mod} tidak ada di image ${POOL} (naikkan odoo-image dulu)"
+    elif change "install ${ui_mod} (one-off --stop-after-init)"; then
+      odoo_cli -i "$ui_mod" --stop-after-init --log-level=warn
+      [[ "$(pgq "SELECT state FROM ir_module_module WHERE name = '${ui_mod}'" "$DB_NAME")" == installed ]] \
+        || die "${ui_mod} gagal di-install"
     fi
-  fi
+  done
   # modul BCTOne paket: hanya bila image punya /opt/odoo/addons/bctone; DB dengan custom_accounting_* → blocker
   if [[ ${#PACK_MODULES[@]} -gt 0 ]]; then
     if docker exec "$POOL_CONTAINER" test -d /opt/odoo/addons/bctone; then

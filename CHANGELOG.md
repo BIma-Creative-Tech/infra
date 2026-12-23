@@ -9,6 +9,10 @@ file `VERSION`.
 ## [Unreleased]
 
 ### Added
+- 2026-12-23 `bctone-tenant-config.sh`: modul tampilan `UI_MODULES` = `bctone_brand` + **`bctone_chatter_bottom`**
+  (chatter di bawah form, owner 2026-12-23; sama dengan ERP prod Expomedia/bct/demo) dipasang di setiap tenant BCTOne
+  saat job jalan, dengan atau tanpa `--pack`; modul tidak ada di image → LEWATI (bukan blocker). Kontrak dispatcher
+  tidak berubah.
 - 2026-12-22 BCTOne (ADR 0019) dispatcher **1.6.0**, keputusan owner untuk 15 modul hasil sync Athera
   (odoo-addons-bctone 73ec0d4): `bctone_tenant_config` `args.pack` + 5 pack vertikal — `hotel` (sales, POS + restoran,
   stock; bctone_fnb/hotel/hotel_pos), `rental` (sales, stock; bctone_sale_recurring/rental/rental_recurring/
