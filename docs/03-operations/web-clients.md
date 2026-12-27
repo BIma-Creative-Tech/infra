@@ -59,6 +59,7 @@ sudo /opt/infra/scripts/provision-web-client.sh <slug> <env> --host <fqdn> \
   (`@sha256:cf391406…`, next 16.3.8/sharp 0.35.5; rollback `ghcr.io/bctech-adm/bct-website:0.2.0` masih ada lokal).
 - 2026-12-27 bct **staging** → `sha-a97e65b398a6` (`@sha256:8b975542…`, bct-website PR #8: busybox 1.38.0-r13 + next 16.5.3; Trivy image 0 HIGH). Rollback staging: revert PR #187 → `sha-4513dbeee39d@sha256:8f45e4e3…`.
 - 2026-12-27 bct **prod** → `sha-a97e65b398a6` (image yang sama, setelah staging dicek: halaman 200, CSP/HSTS, busybox r13, `/_next/image` webp). Rollback prod: revert PR ini → `sha-4513dbeee39d@sha256:8f45e4e3…`.
+- 2026-12-27 bct **staging** + **prod** → `sha-a7f4930a980b` (`@sha256:a450f8bf…`, bct-website PR #14 redesign) lewat PR bot pertama: #189 (staging, auto-merge) dan #190 (prod, owner). Rollback: revert PR bot → `sha-a97e65b398a6@sha256:8b975542…`. Alur: `deploy.md` §PR dari repo aplikasi.
 
 ## Analytics Umami (opsional, plan 11 / ADR 0013)
 
