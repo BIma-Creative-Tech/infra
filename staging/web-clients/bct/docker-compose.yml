@@ -29,7 +29,7 @@ services:
   web:
     <<: *hardening
     # Tag/digest di-pin (skrip menolak `latest` dan referensi tanpa tag/digest — CLAUDE.md §0.12).
-    image: ghcr.io/bima-creative-tech/bct-website:sha-a7f4930a980b@sha256:a450f8bf28a3935fc523c263e038fdfea4cf171d740c09a88a7c8f94fa345849
+    image: ghcr.io/bima-creative-tech/bct-website:sha-1a12cf4d385e@sha256:27cacc42e8f7ce46dd8ea1613171531747aede179514123deadef25e18943307
     # Nama container = host backend di service Traefik (http://web-<slug>-<env>:3000).
     container_name: ${WEB_CONTAINER:?WEB_CONTAINER wajib (web-<slug>-<env>)}
     environment:
