@@ -57,7 +57,8 @@ sudo /opt/infra/scripts/provision-web-client.sh <slug> <env> --host <fqdn> \
   pernah ada (mis. `docker-compose.odoo.yml`) ikut tersalin tanpa aktif; hapus bila tidak dipakai.
 - Riwayat: bct staging + prod 2026-10-18 → `ghcr.io/bima-creative-tech/bct-website:sha-0aca342802ad`
   (`@sha256:cf391406…`, next 16.3.8/sharp 0.35.5; rollback `ghcr.io/bctech-adm/bct-website:0.2.0` masih ada lokal).
-- 2026-12-27 bct **staging** → `sha-a97e65b398a6` (`@sha256:8b975542…`, bct-website PR #8: busybox 1.38.0-r13 + next 16.5.3; Trivy image 0 HIGH). Prod tetap `sha-4513dbeee39d` sampai owner setuju. Rollback staging: revert PR ini → `sha-4513dbeee39d@sha256:8f45e4e3…`.
+- 2026-12-27 bct **staging** → `sha-a97e65b398a6` (`@sha256:8b975542…`, bct-website PR #8: busybox 1.38.0-r13 + next 16.5.3; Trivy image 0 HIGH). Rollback staging: revert PR #187 → `sha-4513dbeee39d@sha256:8f45e4e3…`.
+- 2026-12-27 bct **prod** → `sha-a97e65b398a6` (image yang sama, setelah staging dicek: halaman 200, CSP/HSTS, busybox r13, `/_next/image` webp). Rollback prod: revert PR ini → `sha-4513dbeee39d@sha256:8f45e4e3…`.
 
 ## Analytics Umami (opsional, plan 11 / ADR 0013)
 
