@@ -24,6 +24,11 @@ file `VERSION`.
   barcode. Pasang dispatcher via role `infra_jobs` sebelum CP mengirim pack/arg baru. `bctone_consolidation` tetap
   manual.
 
+### Changed
+- 2026-12-27 proteksi `main` berlaku juga untuk admin (`enforce_admins`, owner): semua perubahan lewat PR + 6 check.
+  Dokumentasi di `docs/03-operations/deploy.md` §Proteksi `main`, plus §PR dari repo aplikasi untuk PR bot
+  `bot/bct-*` dari workflow deploy bct-website (staging auto-merge, produksi di-merge owner).
+
 ### Removed
 - 2026-12-19: Odoo 19 pools (`odoo-pool-a`, `odoo-staging`) and their stacks/submodules (#125–#128).
 - 2026-12-19: erajaya-loyalty staging — stack files, expiry timer role, CrowdSec appsec exclusions, networks

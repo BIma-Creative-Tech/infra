@@ -20,6 +20,26 @@ ke forced command. Image tiap stack di-pin **tag + digest di git** (compose), ja
 Manual dari GitHub: Actions → deploy → *Run workflow* → isi stack (spasi). Manual di server (admin, tanpa sync git):
 `sudo /usr/local/sbin/infra-deploy <stack>`.
 
+## Proteksi `main`
+
+Sejak 2026-12-27 (owner): `main` wajib lewat PR dengan 6 check (actionlint, gitleaks, semgrep, trivy-fs-config,
+hadolint, shellcheck), 0 approval, force push dan hapus branch diblokir, dan **berlaku juga untuk admin**
+(`enforce_admins`). Tidak ada yang bisa push langsung ke `main`, termasuk token CI repo aplikasi. Server hanya
+`git fetch`, jadi `infra-deploy` tidak terpengaruh. Push darurat: matikan sementara "Do not allow bypassing" di
+Settings → Branches, lalu nyalakan lagi.
+
+## PR dari repo aplikasi
+
+`bct-website` (`.github/workflows/deploy.yml`, G-56) membuat PR di repo ini dengan token `INFRA_PR_TOKEN`
+(fine-grained PAT, hanya repo infra: Contents + Pull requests rw, Actions read; disimpan di environment `infra-pr`
+repo bct-website, branch `main`):
+- **Staging:** CI hijau di push `main` bct-website → PR `bot/bct-staging-sha-<12>` yang mengganti baris `image:`
+  `staging/web-clients/bct/docker-compose.yml`, auto-merge setelah check hijau → deploy di atas.
+- **Produksi:** Run workflow `deploy` di bct-website → PR `bot/bct-production-<tag>` yang menyalin image staging ke
+  `web/clients/bct/docker-compose.yml`, hanya bila run deploy staging untuk image itu sukses. Owner merge = deploy.
+- Rollback: revert PR bot. Mematikan: variable `INFRA_PR_ENABLED` ≠ `true` di bct-website, lalu tutup PR `bot/bct-*`
+  yang masih terbuka. Pertama dipakai 2026-12-27: PR #189 (staging) dan #190 (prod) → `sha-a7f4930a980b`.
+
 ## Allowlist
 
 `deploy/stacks.txt` (repo) → `/etc/infra-deploy/stacks` (ansible). Mengubahnya: PR, lalu di server
