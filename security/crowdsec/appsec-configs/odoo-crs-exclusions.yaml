@@ -41,11 +41,15 @@ pre_eval:
   # ini auth='user' dan Odoo tidak mengeksekusi shell dari parameter RPC. Cakupan: path hook pertama + /mail/data
   # & /mail/action; HANYA tag `attack-rce` (REQUEST-932) + rule 921130 (response splitting) — SQLi/LFI/protocol
   # lain/virtual patching tetap aktif. Rollback: hapus entri ini → `docker exec crowdsec kill -HUP 1`.
+  # 2026-12-28: Odoo 20 mengganti `/mail/data` menjadi `POST /mail/store` (dipanggil setiap form dengan chatter).
+  # Kata kunci "scheduledMessages" di request_list → 932260 "sched" → 403 → web client "Working offline"
+  # (alert 10094–10103 dari 10.100.0.1, store demo staging). Cakupan sama dengan /mail/data.
   - filter: >-
       IsInBand && req.Method == "POST" && (
         req.URL.Path startsWith "/web/dataset/call_kw/" ||
         req.URL.Path startsWith "/web/dataset/call_button/" ||
         req.URL.Path == "/mail/data" ||
+        req.URL.Path == "/mail/store" ||
         req.URL.Path == "/mail/action" ||
         req.URL.Path startsWith "/mail/message/" ||
         req.URL.Path startsWith "/mail/thread/" ||

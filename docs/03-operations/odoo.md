@@ -192,6 +192,10 @@ Keputusan user: matikan seluruh tag `attack-rce` (bukan per-ID) + 921130 untuk p
 idem di `/web/session/authenticate` → 403; SQLi di `/mail/data` → 403. Cek cepat user terblokir:
 `docker exec crowdsec cscli decisions list --ip <ip>`; unban: `cscli decisions delete --ip <ip>`.
 
+**2026-12-28 — Odoo 20 `/mail/store`.** Odoo 20 mengganti `/mail/data` dengan `POST /mail/store` (setiap form
+ber-chatter). Teks "scheduledMessages" memicu 932260 ("sched") → 403 → web client menampilkan "Working offline"
+(alert 10094–10103, store demo staging). `/mail/store` ditambahkan ke hook kedua dengan cakupan yang sama.
+
 ## SSO — `sh_auth_oidc` ↔ Keycloak, multi-tenant (plan 04, ADR 0008)
 
 Desain: ADR 0003 D2 + **ADR 0008** (satu realm, satu client per tenant-env, secret per DB dari file) + README modul
