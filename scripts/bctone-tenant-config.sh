@@ -304,6 +304,24 @@ for company in env['res.company'].sudo().search([('parent_id', '=', False)]) if 
     print('CFG_CHANGE company %s: chart %s/%s -> id/IDR' % (company.id, company.chart_template or '-', company.currency_id.name))
     if not dry:
         env['account.chart.template'].sudo().try_loading('id', company=company, install_demo=False)
+# Pricelist ikut mata uang company: pricelist Default dibuat saat company masih USD (sebelum chart id) dan tidak ikut
+# berganti → order baru tetap USD. Hanya company utama Indonesia ber-IDR, hanya pricelist yang belum dipakai order
+# (sale/POS); sudah dipakai → peringatan, perbaikan manual. Pricelist tanpa company hanya bila tenant 1 company.
+if 'product.pricelist' in env and l10n_id:
+    roots = env['res.company'].sudo().search([('parent_id', '=', False)])
+    for company in roots:
+        if company.country_code != 'ID' or company.currency_id.name != 'IDR':
+            continue
+        dom = [('currency_id', '!=', company.currency_id.id), ('company_id', 'in', [company.id] + ([False] if len(roots) == 1 else []))]
+        for pl in env['product.pricelist'].sudo().with_context(active_test=False).search(dom):
+            used = sum(env[m].sudo().search_count([('pricelist_id', '=', pl.id)]) for m in ('sale.order', 'pos.order') if m in env)
+            if used:
+                print('CFG_WARN pricelist %s (%s): %s, dipakai %d order, tidak diganti ke %s (manual)' % (pl.id, pl.name, pl.currency_id.name, used, company.currency_id.name))
+                continue
+            n += 1
+            print('CFG_CHANGE company %s: pricelist %s (%s) %s -> %s' % (company.id, pl.id, pl.name, pl.currency_id.name, company.currency_id.name))
+            if not dry:
+                pl.currency_id = company.currency_id
 # --non-pkp: company utama Indonesia → "Tidak Kena PPN" (vat_disabled). Hanya setelah bctone_l10n_id_pkp
 # ter-install: tanpa modul itu CE mematikan SEMUA pajak penjualan (termasuk PBJT). Satu arah, tidak pernah dibalik.
 if ${NON_PKP} == 1:
