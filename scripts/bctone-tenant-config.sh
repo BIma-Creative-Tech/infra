@@ -26,6 +26,8 @@
 #     menghapus file kunci.
 #  3. ICP lewat odoo shell: sh_bct_tenant_agent.enabled (1|0), tenant_slug, endpoint, plan, limit.<metric> (metrik tanpa
 #     --limit = dikosongkan = tanpa batas) + signal_changes().
+#     Company utama Indonesia dengan chart selain `id` (account ter-install sebelum l10n_id → generic_coa) dimuat ulang
+#     dengan chart `id` (IDR) selama belum ada data akuntansi; sudah ada jurnal → PERINGATAN, tidak diubah.
 # Kunci TIDAK pernah dicetak. Output baris terakhir:
 #   RESULT db=<db> mode=<enabled|disabled> changed=<n> [blockers=<n>]
 set -euo pipefail
@@ -287,6 +289,21 @@ for key, value in want.items():
         print('CFG_CHANGE %s: %s -> %s' % (key, cur or '-', value or '-'))
         if not dry:
             icp_set(key, value)
+# Chart akun Indonesia: sh_bct_tenant_agent menarik `account` sebelum l10n_id pack → company dapat generic_coa (kadang
+# USD). Setelah l10n_id ter-install, company utama Indonesia yang belum `id` dimuat ulang dengan chart `id` (IDR) —
+# hanya selama Odoo menyatakan belum ada data akuntansi (_existing_accounting); sudah ada jurnal → peringatan saja,
+# ganti chart = manual oleh konsultan. Sebelum blok --non-pkp supaya pajak chart baru ikut diatur.
+l10n_id = env['ir.module.module'].sudo().search([('name', '=', 'l10n_id'), ('state', '=', 'installed')])
+for company in env['res.company'].sudo().search([('parent_id', '=', False)]) if l10n_id else []:
+    if company.country_code != 'ID' or company.chart_template == 'id':
+        continue
+    if company.root_id._existing_accounting():
+        print('CFG_WARN company %s: chart %s sudah punya data akuntansi, tidak diganti ke id (manual)' % (company.id, company.chart_template or '-'))
+        continue
+    n += 1
+    print('CFG_CHANGE company %s: chart %s/%s -> id/IDR' % (company.id, company.chart_template or '-', company.currency_id.name))
+    if not dry:
+        env['account.chart.template'].sudo().try_loading('id', company=company, install_demo=False)
 # --non-pkp: company utama Indonesia → "Tidak Kena PPN" (vat_disabled). Hanya setelah bctone_l10n_id_pkp
 # ter-install: tanpa modul itu CE mematikan SEMUA pajak penjualan (termasuk PBJT). Satu arah, tidak pernah dibalik.
 if ${NON_PKP} == 1:
@@ -308,6 +325,7 @@ print('CFG_RESULT changed=%d' % n)
 PY
 )" || { echo "$out" | tail -n 30 >&2; die "odoo shell gagal"; }
   { grep '^CFG_PLAN ' <<<"$out" || true; } | sed 's/^CFG_PLAN /PLAN: /' | while IFS= read -r line; do log "$line"; done
+  { grep '^CFG_WARN ' <<<"$out" || true; } | sed 's/^CFG_WARN /PERINGATAN: /' | while IFS= read -r line; do log "$line"; done
   { grep '^CFG_CHANGE ' <<<"$out" || true; } | sed "s/^CFG_CHANGE \(company\)/\1/; s/^CFG_CHANGE /ICP /" | while IFS= read -r line; do
     if [[ $DRY -eq 1 ]]; then log "PLAN: ${line}"; else log "UBAH: ${line}"; fi
   done
