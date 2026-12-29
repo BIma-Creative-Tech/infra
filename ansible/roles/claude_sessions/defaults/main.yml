@@ -9,3 +9,7 @@ claude_sessions_list:
   proyekkas: /home/admin
   proyekkas-2: /home/admin
   infra-lead: /root
+  bctone-store: /home/admin
+# Opsional: ID link Remote Control (claude.ai/code/session_<ID>) untuk sesi yang belum pernah diberi nama.
+claude_sessions_links:
+  bctone-store: 01AMT8YAibMR1pNFsphUNpSc

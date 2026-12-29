@@ -7,9 +7,11 @@ Code di tmux dengan Remote Control, sehingga bisa dibuka dari HP atau browser ta
 |---|---|---|
 | `proyekkas` | `/home/admin` | langsung aktif |
 | `proyekkas-2` | `/home/admin` | langsung aktif |
+| `bctone-store` | `/home/admin` | langsung aktif |
 | `infra-lead` | `/root` | menunggu konfirmasi trust (lihat §2) |
 
-Daftar sesi diatur di `claude_sessions_list` (`defaults/main.yml` role), bukan di host.
+Daftar sesi diatur di `claude_sessions_list` (`defaults/main.yml` role), bukan di host. Sesi yang belum pernah diberi nama
+dikenali dari link Remote Control-nya lewat `claude_sessions_links`.
 
 ## 1. Pasang atau ubah
 
@@ -25,7 +27,7 @@ memerlukannya).
 ## 2. Cara kerja
 
 - Untuk tiap nama, skrip melanjutkan percakapan terbaru yang memakai nama itu. Kalau tidak ada, percakapan baru dibuat.
-- Sesi tmux yang sudah ada dilewati, jadi `systemctl restart claude-sessions` tidak mengganggu sesi yang berjalan.
+- Sesi tmux yang sudah ada, dan percakapan yang sedang terbuka di terminal lain, dilewati, jadi `systemctl restart claude-sessions` tidak mengganggu sesi yang berjalan.
 - Service hanya bekerja saat boot atau saat di-restart. Kalau Claude keluar, tmux tetap ada dengan shell biasa. Tutup dulu
   dengan `tmux kill-session -t <nama>`, lalu restart service.
 - `KillMode=process`: menghentikan service tidak mematikan server tmux.
