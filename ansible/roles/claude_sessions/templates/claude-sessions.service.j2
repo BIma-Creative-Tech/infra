@@ -1,0 +1,21 @@
+# {{ ansible_managed }} — role claude_sessions (docs/03-operations/claude-sessions.md)
+[Unit]
+Description=Claude Code sessions in tmux with Remote Control
+Wants=network-online.target
+After=network-online.target
+Documentation=file://{{ infra_root }}/docs/03-operations/claude-sessions.md
+OnFailure=infra-unit-failure@%n.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+WorkingDirectory=/root
+Environment=HOME=/root LANG=C.UTF-8 TERM=xterm-256color
+Environment=PATH={{ claude_sessions_bin_dir }}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart={{ claude_sessions_sbin }}
+# Stopping or restarting this unit must not kill the tmux server.
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

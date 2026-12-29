@@ -1,0 +1,20 @@
+---
+# claude_sessions — service oneshot saat boot. Idempoten; tidak pernah menghentikan sesi tmux yang sedang berjalan.
+- name: Validasi variabel claude_sessions
+  ansible.builtin.assert:
+    that:
+      - claude_sessions_state in ['present', 'absent']
+      - claude_sessions_list | length > 0
+      # tmux memakai "." dan ":" sebagai pemisah target
+      - claude_sessions_list.keys() | reject('match', '^[A-Za-z0-9][A-Za-z0-9_-]*$') | list | length == 0
+      - claude_sessions_list.values() | reject('match', '^/[A-Za-z0-9/_-]+$') | list | length == 0
+    fail_msg: "claude_sessions: state, nama sesi, atau folder kerja tidak valid"
+    quiet: true
+
+- name: Pasang service
+  ansible.builtin.include_tasks: present.yml
+  when: claude_sessions_state == 'present'
+
+- name: Hapus service
+  ansible.builtin.include_tasks: absent.yml
+  when: claude_sessions_state == 'absent'
