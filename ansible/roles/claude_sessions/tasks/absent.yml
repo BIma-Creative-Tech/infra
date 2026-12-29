@@ -1,0 +1,17 @@
+---
+# Sesi tmux yang sedang berjalan TIDAK dihentikan (KillMode=process).
+- name: Service claude-sessions berhenti & nonaktif
+  ansible.builtin.systemd_service:
+    name: claude-sessions.service
+    enabled: false
+    state: stopped
+  failed_when: false
+
+- name: Hapus unit dan skrip
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/claude-sessions.service
+    - "{{ claude_sessions_sbin }}"
+  notify: Reload systemd (claude_sessions)

@@ -9,6 +9,9 @@ file `VERSION`.
 ## [Unreleased]
 
 ### Added
+- 2026-12-30 role `claude_sessions`: service `claude-sessions` menyalakan sesi Claude Code `proyekkas`, `proyekkas-2`,
+  dan `infra-lead` di tmux dengan Remote Control saat boot, melanjutkan percakapan terbaru tiap nama. `infra-lead`
+  (folder `/root`) tetap butuh konfirmasi trust manual. Ops `docs/03-operations/claude-sessions.md`.
 - 2026-12-29 `bctone-tenant-config.sh`: tenant Indonesia (l10n_id + company utama ID) → bahasa **id_ID** diaktifkan
   dan jadi default partner/user baru (`ir.default res.partner.lang`); user internal yang ada dipindah ke id_ID hanya saat
   id_ID baru diaktifkan, jadi pilihan bahasa user di Preferences tidak ditimpa saat rerun (owner 2026-12-29). Opsi

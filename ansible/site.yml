@@ -74,6 +74,9 @@
     - { role: container_metrics, tags: [container_metrics] }
     # Insiden 2026-10-13: timer 60 s `docker update` cpu-shares per tier + user.slice CPUWeight=20 (docs/03-operations/cpu-priority.md). Rollback: cpu_priority_state=absent.
     - { role: cpu_priority, tags: [cpu_priority] }
+    # Sesi Claude Code (tmux + Remote Control) menyala saat boot. Butuh infra-unit-failure@ (healthcheck) + CLI `claude` milik root.
+    #   --tags claude_sessions (--check --diff dulu). Rollback: claude_sessions_state=absent.
+    - { role: claude_sessions, tags: [claude_sessions] }
     # QA-T17B-02 / B18: ekspor HANYA sertifikat mail.* dari acme.json (unit path+timer). Butuh infra-unit-failure@ (healthcheck).
     #   --tags mail_tls_export (--check --diff dulu). Rollback: mail_tls_export_state=absent.
     - { role: mail_tls_export, tags: [mail_tls_export] }

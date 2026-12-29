@@ -1,0 +1,11 @@
+---
+# claude_sessions — sesi Claude Code di tmux + Remote Control, menyala saat boot (docs/03-operations/claude-sessions.md).
+claude_sessions_state: present # present | absent
+claude_sessions_sbin: /usr/local/sbin/claude-sessions-start
+# Folder biner `claude` (installer native, user root). PATH bawaan systemd tidak memuatnya.
+claude_sessions_bin_dir: /root/.local/bin
+# nama sesi: folder kerja (percakapan dicari di ~/.claude/projects/<folder>)
+claude_sessions_list:
+  proyekkas: /home/admin
+  proyekkas-2: /home/admin
+  infra-lead: /root

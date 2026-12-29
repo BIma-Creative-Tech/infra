@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+# {{ ansible_managed }} — role claude_sessions (docs/03-operations/claude-sessions.md)
+"""Start the named Claude Code sessions in tmux with Remote Control.
+
+Idempotent: a tmux session that already exists is left alone.
+Resumes the newest conversation carrying each name; starts a new one if none.
+Usage: claude-sessions-start [--dry-run] [name ...]
+"""
+import glob, json, os, shlex, shutil, subprocess, sys
+
+SESSIONS = {  # name: working directory
+{% for name, cwd in claude_sessions_list.items() %}
+    "{{ name }}": "{{ cwd }}",
+{% endfor %}
+}
+TMUX = ["tmux"] + (["-L", os.environ["TMUX_SOCKET"]] if os.environ.get("TMUX_SOCKET") else [])
+
+
+def newest(name, cwd):
+    folder = "/root/.claude/projects/" + cwd.replace("/", "-")
+    for path in sorted(glob.glob(folder + "/*.jsonl"), key=os.path.getmtime, reverse=True):
+        current = None
+        with open(path, errors="ignore") as f:
+            for line in f:
+                if '"agent-name"' in line:
+                    try:
+                        d = json.loads(line)
+                    except ValueError:
+                        continue
+                    if d.get("type") == "agent-name":
+                        current = d.get("agentName")
+        if current == name:
+            return os.path.basename(path)[:-6]
+    return None
+
+
+args = sys.argv[1:]
+dry = "--dry-run" in args
+names = [a for a in args if a != "--dry-run"] or list(SESSIONS)
+if not shutil.which("claude"):
+    # tmux would still start, with only a shell in it: fail loudly instead.
+    sys.exit("claude not found in PATH")
+failed = False
+for name in names:
+    cwd = SESSIONS[name]
+    if not dry and subprocess.run(TMUX + ["has-session", "-t", "=" + name], stderr=subprocess.DEVNULL).returncode == 0:
+        print(name + ": already running, skipped")
+        continue
+    sid = newest(name, cwd)
+    cmd = ["claude", "--name", name, "--remote-control", name] + (["--resume", sid] if sid else [])
+    print(f"{name}: {'resume ' + sid if sid else 'new conversation'} in {cwd}", flush=True)
+    if dry:
+        continue
+    # Keep a shell open if Claude exits, so the tmux session survives.
+    inner = shlex.join(cmd) + "; exec bash -l"
+    r = subprocess.run(TMUX + ["new-session", "-d", "-s", name, "-c", cwd, "-x", "200", "-y", "50",
+                               shlex.join(["bash", "-lc", inner])])
+    failed |= r.returncode != 0
+sys.exit(failed)
