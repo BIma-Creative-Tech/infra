@@ -3,7 +3,7 @@
 #
 #   scripts/bctone-tenant-config.sh <slug> <prod|demo|staging> --plan <bctone-free|bctone-umkm|bctone-bisnis>
 #       [--pack <fnb|retail|jasa|bengkel|distribusi|manufaktur|kecantikan|lainnya|hotel|rental|perkebunan|laundry|logistik>]
-#       [--addon payroll ...] [--non-pkp] [--limit <metric>=<int> ...] [--disable] [--dry-run]
+#       [--addon payroll ...] [--non-pkp] [--lang <id_ID|en_US>] [--limit <metric>=<int> ...] [--disable] [--dry-run]
 #
 # Prasyarat: DB <slug>_<env> sudah ada (job odoo_db_provision) dan submodule addons/shared pool memuat
 # sh_bct_tenant_agent >= 19.0.1.1.0. Slug `platform` ditolak (exit 3).
@@ -28,6 +28,9 @@
 #     --limit = dikosongkan = tanpa batas) + signal_changes().
 #     Company utama Indonesia dengan chart selain `id` (account ter-install sebelum l10n_id → generic_coa) dimuat ulang
 #     dengan chart `id` (IDR) selama belum ada data akuntansi; sudah ada jurnal → PERINGATAN, tidak diubah.
+#     Bahasa (owner 2026-12-29): tenant Indonesia (l10n_id + company utama ID) → id_ID diaktifkan + default partner/user
+#     baru; user internal yang ada dipindah ke id_ID HANYA saat id_ID baru diaktifkan (rerun tidak menimpa pilihan user
+#     di Preferences). --lang en_US = bahasa tidak disentuh (mis. DB demo Apps Store yang harus berbahasa Inggris).
 # Kunci TIDAK pernah dicetak. Output baris terakhir:
 #   RESULT db=<db> mode=<enabled|disabled> changed=<n> [blockers=<n>]
 set -euo pipefail
@@ -49,14 +52,14 @@ METRICS=(users devices outlets trx_per_month omzet_per_month ai_prompts_per_day)
 refuse() { echo "ERROR: DITOLAK: $*" >&2; exit 3; }
 
 usage() {
-  echo "pemakaian: $0 <slug> <prod|demo|staging> --plan <bctone-free|bctone-umkm|bctone-bisnis> [--pack <pack>] [--addon payroll ...] [--non-pkp] [--limit m=n ...] [--disable] [--dry-run]" >&2
+  echo "pemakaian: $0 <slug> <prod|demo|staging> --plan <bctone-free|bctone-umkm|bctone-bisnis> [--pack <pack>] [--addon payroll ...] [--non-pkp] [--lang id_ID|en_US] [--limit m=n ...] [--disable] [--dry-run]" >&2
   exit 2
 }
 [[ $EUID -eq 0 ]] || die "harus root"
 [[ $# -ge 2 ]] || usage
 validate_slug_env "$1" "$2"; shift 2
 [[ "$SLUG" != "$PLATFORM_SLUG" ]] || refuse "slug ${PLATFORM_SLUG} bukan tenant BCTOne"
-PLAN=""; ENABLE=1; PACK=""; NON_PKP=0
+PLAN=""; ENABLE=1; PACK=""; NON_PKP=0; LANG_CODE=id_ID
 ADDONS=()
 declare -A LIMIT=()
 while [[ $# -gt 0 ]]; do
@@ -69,6 +72,7 @@ while [[ $# -gt 0 ]]; do
       [[ " ${ADDONS[*]} " != *" $2 "* ]] || die "--addon $2 duplikat"
       ADDONS+=("$2"); shift 2 ;;
     --non-pkp) NON_PKP=1; shift ;;
+    --lang) [[ $# -ge 2 ]] || usage; LANG_CODE="$2"; shift 2 ;;
     --limit)
       [[ $# -ge 2 ]] || usage
       [[ "$2" =~ ^([a-z_]{1,32})=(0|[1-9][0-9]{0,11})$ ]] || die "--limit harus <metric>=<int>"
@@ -82,6 +86,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 case "$PLAN" in bctone-free|bctone-umkm|bctone-bisnis) ;; *) die "--plan harus bctone-free|bctone-umkm|bctone-bisnis" ;; esac
+case "$LANG_CODE" in id_ID|en_US) ;; *) die "--lang harus id_ID|en_US" ;; esac
 case "$PACK" in
   "") PACK_MODULES=() ;;
   fnb) PACK_MODULES=(l10n_id point_of_sale pos_restaurant stock) ;;
@@ -322,6 +327,27 @@ if 'product.pricelist' in env and l10n_id:
             print('CFG_CHANGE company %s: pricelist %s (%s) %s -> %s' % (company.id, pl.id, pl.name, pl.currency_id.name, company.currency_id.name))
             if not dry:
                 pl.currency_id = company.currency_id
+# Bahasa: tenant Indonesia → id_ID aktif (terjemahan modul ter-install dimuat) dan jadi default partner/user baru
+# (ir.default res.partner.lang). User internal yang ada dipindah ke id_ID hanya saat id_ID BARU diaktifkan di run ini,
+# jadi user yang kemudian memilih bahasa lain di Preferences tidak ditimpa saat rerun. --lang en_US: dilewati.
+roots_id = env['res.company'].sudo().search([('parent_id', '=', False)]).filtered(lambda c: c.country_code == 'ID') if l10n_id else []
+if '${LANG_CODE}' == 'id_ID' and roots_id:
+    Lang = env['res.lang'].sudo().with_context(active_test=False)
+    lang = Lang.search([('code', '=', 'id_ID')], limit=1)
+    if lang and not lang.active:
+        n += 1
+        print('CFG_CHANGE lang: id_ID diaktifkan, user internal -> id_ID')
+        if not dry:
+            env['base.language.install'].sudo().create({'lang_ids': [(6, 0, lang.ids)]}).lang_install()
+            env['res.users'].sudo().search([('share', '=', False)]).write({'lang': 'id_ID'})
+    elif not lang:
+        print('CFG_WARN lang: id_ID tidak ada di res.lang')
+    Default = env['ir.default'].sudo()
+    if lang and Default._get('res.partner', 'lang') != 'id_ID':
+        n += 1
+        print('CFG_CHANGE lang: default partner/user baru -> id_ID')
+        if not dry:
+            Default.set('res.partner', 'lang', 'id_ID')
 # --non-pkp: company utama Indonesia → "Tidak Kena PPN" (vat_disabled). Hanya setelah bctone_l10n_id_pkp
 # ter-install: tanpa modul itu CE mematikan SEMUA pajak penjualan (termasuk PBJT). Satu arah, tidak pernah dibalik.
 if ${NON_PKP} == 1:
@@ -344,7 +370,7 @@ PY
 )" || { echo "$out" | tail -n 30 >&2; die "odoo shell gagal"; }
   { grep '^CFG_PLAN ' <<<"$out" || true; } | sed 's/^CFG_PLAN /PLAN: /' | while IFS= read -r line; do log "$line"; done
   { grep '^CFG_WARN ' <<<"$out" || true; } | sed 's/^CFG_WARN /PERINGATAN: /' | while IFS= read -r line; do log "$line"; done
-  { grep '^CFG_CHANGE ' <<<"$out" || true; } | sed "s/^CFG_CHANGE \(company\)/\1/; s/^CFG_CHANGE /ICP /" | while IFS= read -r line; do
+  { grep '^CFG_CHANGE ' <<<"$out" || true; } | sed "s/^CFG_CHANGE \(company\|lang\)/\1/; s/^CFG_CHANGE /ICP /" | while IFS= read -r line; do
     if [[ $DRY -eq 1 ]]; then log "PLAN: ${line}"; else log "UBAH: ${line}"; fi
   done
   n="$(sed -n 's/^CFG_RESULT changed=\([0-9]*\)$/\1/p' <<<"$out" | tail -n1)"

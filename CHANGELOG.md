@@ -9,6 +9,10 @@ file `VERSION`.
 ## [Unreleased]
 
 ### Added
+- 2026-12-29 `bctone-tenant-config.sh`: tenant Indonesia (l10n_id + company utama ID) → bahasa **id_ID** diaktifkan
+  dan jadi default partner/user baru (`ir.default res.partner.lang`); user internal yang ada dipindah ke id_ID hanya saat
+  id_ID baru diaktifkan, jadi pilihan bahasa user di Preferences tidak ditimpa saat rerun (owner 2026-12-29). Opsi
+  `--lang en_US` melewati langkah ini (DB demo Apps Store). Kontrak dispatcher tidak berubah (default id_ID).
 - 2026-12-23 `bctone-tenant-config.sh`: modul tampilan `UI_MODULES` = `bctone_brand` + **`bctone_chatter_bottom`**
   (chatter di bawah form, owner 2026-12-23; sama dengan ERP prod Expomedia/bct/demo) dipasang di setiap tenant BCTOne
   saat job jalan, dengan atau tanpa `--pack`; modul tidak ada di image → LEWATI (bukan blocker). Kontrak dispatcher
