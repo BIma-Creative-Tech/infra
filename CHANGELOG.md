@@ -9,6 +9,8 @@ file `VERSION`.
 ## [Unreleased]
 
 ### Added
+- 2026-12-30 role `claude_sessions`: sesi `bctone-store` (modul BCTOne di Odoo Apps Store), dikenali dari link Remote
+  Control (`claude_sessions_links`); percakapan yang sedang terbuka tidak dibuka dua kali.
 - 2026-12-30 role `claude_sessions`: service `claude-sessions` menyalakan sesi Claude Code `proyekkas`, `proyekkas-2`,
   dan `infra-lead` di tmux dengan Remote Control saat boot, melanjutkan percakapan terbaru tiap nama. `infra-lead`
   (folder `/root`) tetap butuh konfirmasi trust manual. Ops `docs/03-operations/claude-sessions.md`.

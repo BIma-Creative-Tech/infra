@@ -2,8 +2,9 @@
 # {{ ansible_managed }} — role claude_sessions (docs/03-operations/claude-sessions.md)
 """Start the named Claude Code sessions in tmux with Remote Control.
 
-Idempotent: a tmux session that already exists is left alone.
-Resumes the newest conversation carrying each name; starts a new one if none.
+Idempotent: a tmux session that already exists, or a conversation that is already
+open anywhere, is left alone. Resumes the newest conversation carrying each name
+(or its Remote Control link); starts a new one if none.
 Usage: claude-sessions-start [--dry-run] [name ...]
 """
 import glob, json, os, shlex, shutil, subprocess, sys
@@ -13,23 +14,45 @@ SESSIONS = {  # name: working directory
     "{{ name }}": "{{ cwd }}",
 {% endfor %}
 }
+LINKS = {  # name: Remote Control link ID, for conversations never given a name
+{% for name, link in claude_sessions_links.items() %}
+    "{{ name }}": "{{ link }}",
+{% endfor %}
+}
 TMUX = ["tmux"] + (["-L", os.environ["TMUX_SOCKET"]] if os.environ.get("TMUX_SOCKET") else [])
 
 
+def is_open(sid):
+    """True if a live claude process already has this conversation."""
+    for path in glob.glob("/root/.claude/sessions/*.json"):
+        try:
+            with open(path) as f:
+                d = json.load(f)
+            with open(f"/proc/{int(d['pid'])}/comm") as f:
+                if d.get("sessionId") == sid and f.read().strip() == "claude":
+                    return True
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return False
+
+
 def newest(name, cwd):
+    link = "cse_" + LINKS[name] if name in LINKS else None
     folder = "/root/.claude/projects/" + cwd.replace("/", "-")
     for path in sorted(glob.glob(folder + "/*.jsonl"), key=os.path.getmtime, reverse=True):
-        current = None
+        current = bridge = None
         with open(path, errors="ignore") as f:
             for line in f:
-                if '"agent-name"' in line:
+                if '"agent-name"' in line or '"bridge-session"' in line:
                     try:
                         d = json.loads(line)
                     except ValueError:
                         continue
                     if d.get("type") == "agent-name":
                         current = d.get("agentName")
-        if current == name:
+                    elif d.get("type") == "bridge-session":
+                        bridge = d.get("bridgeSessionId")
+        if current == name or (link and bridge == link):
             return os.path.basename(path)[:-6]
     return None
 
@@ -47,6 +70,9 @@ for name in names:
         print(name + ": already running, skipped")
         continue
     sid = newest(name, cwd)
+    if sid and is_open(sid):
+        print(f"{name}: conversation {sid} already open, skipped")
+        continue
     cmd = ["claude", "--name", name, "--remote-control", name] + (["--resume", sid] if sid else [])
     print(f"{name}: {'resume ' + sid if sid else 'new conversation'} in {cwd}", flush=True)
     if dry:
