@@ -60,3 +60,11 @@ pre_eval:
     apply:
       - RemoveInBandRuleByTag("attack-rce")
       - RemoveInBandRuleByID(921130)
+  # 2026-12-29: Odoo 20 Discuss call (RTC) `POST /mail/rtc/session/notify_call_members` (~2×/detik selama
+  # panggilan) → 933120 (PHP config directive) false positive → 20× 403 → infra/appsec-block-burst ban, lalu
+  # 403 lanjutan → http-probing re-ban 4 jam ("Access denied" demo-erp, alert 10161/10218/10581, IP user).
+  # Cakupan: HANYA rule 933120, POST, path /mail/rtc/…; endpoint auth='user'. Rule PHP lain tetap aktif.
+  - filter: >-
+      IsInBand && req.Method == "POST" && req.URL.Path startsWith "/mail/rtc/"
+    apply:
+      - RemoveInBandRuleByID(933120)

@@ -196,6 +196,11 @@ idem di `/web/session/authenticate` → 403; SQLi di `/mail/data` → 403. Cek c
 ber-chatter). Teks "scheduledMessages" memicu 932260 ("sched") → 403 → web client menampilkan "Working offline"
 (alert 10094–10103, store demo staging). `/mail/store` ditambahkan ke hook kedua dengan cakupan yang sama.
 
+**2026-12-29 — Discuss call `/mail/rtc/`.** `POST /mail/rtc/session/notify_call_members` saat panggilan Discuss
+memicu 933120 (PHP config directive) → 20× 403 → ban `infra/appsec-block-burst`, lalu 403 dari tab yang masih
+terbuka → ban `http-probing` 4 jam ("Access denied" di demo-erp; alert 10161/10218/10581). Hook ketiga: hanya
+rule 933120, POST, path `/mail/rtc/…`.
+
 ## SSO — `sh_auth_oidc` ↔ Keycloak, multi-tenant (plan 04, ADR 0008)
 
 Desain: ADR 0003 D2 + **ADR 0008** (satu realm, satu client per tenant-env, secret per DB dari file) + README modul
