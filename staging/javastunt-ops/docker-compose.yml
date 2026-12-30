@@ -1,0 +1,140 @@
+# Java Stunt opsi B (inventory/rental di dalam website, tanpa Odoo) — STAGING saja. ADR 0022.
+# Prod tetap di Jagoan shared hosting (cPanel Passenger + MySQL milik klien); stack ini hanya meniru prod untuk uji.
+#
+#   api     = deployment/app.js dari repo sarangrumah/stunt-team-hub (image dibuild lokal dari deployment/Dockerfile,
+#             tag <sha>-stg): CMS API + /api/ops + SPA admin (ADMIN_HOSTS). SPA publik tetap container web-javastunt-staging.
+#   migrate = one-shot node scripts/migrate.cjs sebelum api start.
+#   mysql   = MySQL 8.0 khusus staging (pengecualian aturan "tanpa MySQL", ADR 0022), network internal, tanpa port host.
+#
+# Secret (TIDAK di git): secrets/mysql_root_password.secret, secrets/mysql_app_password.secret — dir 0700 root,
+#   file 0444 (dibaca uid 999 mysql dan uid 1000 node lewat bind compose secret).
+# .env (600, TIDAK di git): JS_API_IMAGE=stunt-api:<sha>-stg
+# Deploy: docker compose up -d. Rollback: JS_API_IMAGE ke tag sebelumnya lalu up -d. Data staging boleh di-reset.
+name: javastunt-ops-stg
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+x-api-env: &api-env
+  NODE_ENV: production
+  TZ: Asia/Jakarta
+  PORT: "3001"
+  DB_HOST: javastunt-ops-stg-mysql
+  DB_USER: javastunt
+  DB_NAME: javastunt_ops_stg
+  DB_PASSWORD_FILE: /run/secrets/mysql_app_password
+  UPLOADS_DIR: /app/public/uploads
+  MIGRATIONS_DIR: /app/mysql_migrations
+  ADMIN_HOSTS: javastunt-admin.staging.bimacreative.tech
+  API_HOSTS: javastunt-web.staging.bimacreative.tech
+  OPS_ALLOWED_ORIGINS: https://javastunt-admin.staging.bimacreative.tech
+
+services:
+  javastunt-ops-stg-mysql:
+    <<: *hardening
+    image: mysql:8.0@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b
+    container_name: javastunt-ops-stg-mysql
+    # Entrypoint mysql butuh chown + turun ke uid mysql saat init → capability minimum.
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    command:
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=128M
+      - --max-connections=30
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --skip-name-resolve
+    environment:
+      MYSQL_DATABASE: javastunt_ops_stg
+      MYSQL_USER: javastunt
+      MYSQL_PASSWORD_FILE: /run/secrets/mysql_app_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/mysql_root_password
+    secrets: [mysql_app_password, mysql_root_password]
+    tmpfs:
+      - /tmp:size=64m
+      - /var/run/mysqld:size=1m
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks: [db-javastunt-ops-stg]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h127.0.0.1 --silent"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 256
+
+  javastunt-ops-stg-migrate:
+    <<: *hardening
+    image: ${JS_API_IMAGE:?JS_API_IMAGE wajib (stunt-api:<sha>-stg)}
+    container_name: javastunt-ops-stg-migrate
+    restart: "no"
+    user: "1000:1000"
+    command: ["node", "scripts/migrate.cjs"]
+    depends_on:
+      javastunt-ops-stg-mysql:
+        condition: service_healthy
+    environment: *api-env
+    secrets: [mysql_app_password]
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700,size=16m
+    networks: [db-javastunt-ops-stg]
+    mem_limit: 192m
+    cpus: 0.5
+
+  javastunt-ops-stg-api:
+    <<: *hardening
+    image: ${JS_API_IMAGE:?JS_API_IMAGE wajib (stunt-api:<sha>-stg)}
+    # Nama container = host backend di service Traefik (dynamic/clients/javastunt-ops-staging.yml).
+    container_name: javastunt-ops-stg-api
+    user: "1000:1000"
+    depends_on:
+      javastunt-ops-stg-migrate:
+        condition: service_completed_successfully
+    environment: *api-env
+    secrets: [mysql_app_password]
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700,size=32m
+    volumes:
+      - uploads:/app/public/uploads
+    # web-edge: Traefik → :3001 (tanpa port publik). db-javastunt-ops-stg: internal ke MySQL.
+    networks: [web-edge, db-javastunt-ops-stg]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/ops/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+
+secrets:
+  mysql_app_password:
+    file: ./secrets/mysql_app_password.secret
+  mysql_root_password:
+    file: ./secrets/mysql_root_password.secret
+
+volumes:
+  mysql-data:
+  uploads:
+
+networks:
+  web-edge:
+    external: true
+    name: web-edge
+  # ADR 0010: DB network per consumer, --internal. 10.100.34.0/24 (blok db-*; bootstrap.sh daftar diperbarui).
+  db-javastunt-ops-stg:
+    name: db-javastunt-ops-stg
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.100.34.0/24
+          gateway: 10.100.34.1
