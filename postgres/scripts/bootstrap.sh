@@ -74,7 +74,8 @@ ensure_internal_network db-ditled-stg   10.100.32.0/24 10.100.32.1   # web-ditle
 # `docker network connect db-pacetara postgres` (tanpa recreate) + baris pg_hba (ditulis di tempat) + reload.
 ensure_internal_network db-pacetara     10.100.33.0/24 10.100.33.1   # pacetara api/worker/migrate/backup
 # CADANGAN — belum dibuat:
-#   10.100.34.0/24–10.100.39.0/24  db-* berikutnya (10.100.33.0/24 = db-pacetara, 10.100.32.0/24 = db-ditled-stg) (pool/dedicated Odoo, klien baru; 10.100.31.0/24 = db-fitlokal, 10.100.30.0/24 = db-ditled) — 10.100.28.0/24 = db-umami (plan 11),
+#   10.100.34.0/24 = db-javastunt-ops-stg (MySQL staging Java Stunt opsi B, compose staging/javastunt-ops, ADR 0022 — BUKAN postgres)
+#   10.100.35.0/24–10.100.39.0/24  db-* berikutnya (10.100.33.0/24 = db-pacetara, 10.100.32.0/24 = db-ditled-stg) (pool/dedicated Odoo, klien baru; 10.100.31.0/24 = db-fitlokal, 10.100.30.0/24 = db-ditled) — 10.100.28.0/24 = db-umami (plan 11),
 #   10.100.29.0/24 free since 2026-12-19 (was db-erajaya-stg, erajaya-loyalty staging retired)
 # Untuk mengaktifkan: tambahkan baris ensure_internal_network di atas + `docker network connect <net> postgres` + compose.
 

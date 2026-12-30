@@ -1,0 +1,41 @@
+# Java Stunt opsi B staging (ADR 0022) — ditulis manual, BUKAN hasil render (stack staging/javastunt-ops).
+#  - javastunt-admin.staging: SPA admin + CMS API + /api/ops → javastunt-ops-stg-api:3001
+#  - javastunt-web.staging: /api/*, /uploads/*, /jobrent/* → api (prioritas di atas router SPA publik yang dirender
+#    provision-web-client.sh, priority 1/100); sisanya tetap ke web-javastunt-staging.
+# Urutan middleware = konvensi: crowdsec → security-headers → ratelimit-* . Login CMS/ops punya limiter sendiri di app.
+http:
+  routers:
+    javastunt-ops-stg-admin:
+      entryPoints: [websecure]
+      rule: "Host(`javastunt-admin.staging.bimacreative.tech`)"
+      priority: 10
+      middlewares: [crowdsec, security-headers, ratelimit-default]
+      service: javastunt-ops-stg-api
+      tls:
+        certResolver: le-http
+    javastunt-ops-stg-login:
+      entryPoints: [websecure]
+      rule: "(Host(`javastunt-admin.staging.bimacreative.tech`) || Host(`javastunt-web.staging.bimacreative.tech`)) && Method(`POST`) && (Path(`/api/auth/login`) || Path(`/auth/login`) || Path(`/api/ops/auth/login`) || Path(`/api/auth/change-password`))"
+      priority: 300
+      middlewares: [crowdsec, security-headers, ratelimit-login]
+      service: javastunt-ops-stg-api
+      tls:
+        certResolver: le-http
+    javastunt-ops-stg-web-api:
+      entryPoints: [websecure]
+      rule: "Host(`javastunt-web.staging.bimacreative.tech`) && (PathPrefix(`/api/`) || PathPrefix(`/uploads/`) || PathPrefix(`/jobrent/`))"
+      priority: 200
+      middlewares: [crowdsec, security-headers, ratelimit-default]
+      service: javastunt-ops-stg-api
+      tls:
+        certResolver: le-http
+
+  services:
+    javastunt-ops-stg-api:
+      loadBalancer:
+        servers:
+          - url: "http://javastunt-ops-stg-api:3001"
+        healthCheck:
+          path: /api/ops/health
+          interval: 30s
+          timeout: 5s
