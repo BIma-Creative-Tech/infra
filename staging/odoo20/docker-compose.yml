@@ -10,7 +10,7 @@ name: odoo20-staging
 services:
   odoo:
     # odoo-image main a730963de43a = odoo:20.0-20261215 + shared 25b3810 + athera c705825 + bctone c022b1c + assoc e27586e + expomedia 281b6be.
-    image: ghcr.io/bima-creative-tech/odoo-pool:20.0-sha-6044e4bc2f9c@sha256:00a6fd291a5760d8ce21702feb88bcfeae6e2ea45f45988c4407f3ec913ea304
+    image: ghcr.io/bima-creative-tech/odoo-pool:20.0-sha-e267d1633f92@sha256:e589a878e46d2d3456f33d40cc61f7f25d169b4832c6123853825725f23fbd1e
     container_name: odoo20-staging
     hostname: odoo20-staging
     restart: unless-stopped
