@@ -981,7 +981,8 @@
       "defaultClientScopes": [
         "service_account",
         "roles",
-        "basic"
+        "basic",
+        "kc-admin-api"
       ],
       "optionalClientScopes": []
     },

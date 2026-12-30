@@ -324,3 +324,8 @@ lalu pembuatan protocol mapper 403. Dua perubahan keamanan 26.8.2 (upgrading gui
    manage-realm.
 Dipasang langsung di DB Keycloak (tabel `client_scope_client`, `realm_attribute`; backup `/root/pg-cluster-backup/keycloak-*`)
 + restart Keycloak (~35 s). Realm baru / client admin baru: pasang `kc-admin-api` juga. Export di realm-export/ sudah memuatnya.
+**2026-12-29:** `proyekkas-admin-api` (realm drms + drms-staging) terlewat pada 18-12 → DRMS "Tambah pengguna" gagal
+502 `KEYCLOAK_FAILED` (token 200, `GET /admin/realms/drms/users` 401). Scope dipasang dengan cara yang sama; backup
+`/root/pg-cluster-backup/keycloak-client_scope_client-20261229-192026-pre-drms-admin-api.sql`. Berlaku setelah restart
+Keycloak. Cek semua client: setiap baris `client.service_accounts_enabled` yang memakai Admin REST harus punya
+`kc-admin-api` di `client_scope_client`.

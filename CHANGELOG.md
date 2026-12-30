@@ -34,6 +34,8 @@ file `VERSION`.
   manual.
 
 ### Changed
+- 2026-12-29 Keycloak: client `proyekkas-admin-api` (realm drms + drms-staging) mendapat default scope `kc-admin-api`
+  (wajib sejak 26.8.2, terlewat 18-12) — memperbaiki "Tambah pengguna" DRMS yang gagal 401 di Admin REST.
 - 2026-12-27 proteksi `main` berlaku juga untuk admin (`enforce_admins`, owner): semua perubahan lewat PR + 6 check.
   Dokumentasi di `docs/03-operations/deploy.md` §Proteksi `main`, plus §PR dari repo aplikasi untuk PR bot
   `bot/bct-*` dari workflow deploy bct-website (staging auto-merge, produksi di-merge owner).
