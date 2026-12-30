@@ -68,3 +68,13 @@ pre_eval:
       IsInBand && req.Method == "POST" && req.URL.Path startsWith "/mail/rtc/"
     apply:
       - RemoveInBandRuleByID(933120)
+  # 2026-12-30: ORM call ke model Odoo berakhiran `.config` (mis. `pos.config`) → path
+  # `/web/dataset/call_kw/pos.config/web_name_search` → 930130 "Restricted File Access" (Matched `.config/` di
+  # REQUEST_FILENAME) → 403. Contoh: pilih toko di wizard Retail, dashboard Point of Sale (alert 10824–10828,
+  # 10.100.0.1, store demo staging). Cakupan: HANYA rule 930130, POST, path call_kw/call_button dengan segmen model
+  # `<nama>.config` + segmen method; probe `/.env`, `/.git/config`, `/web/.git/config` tetap diblokir 930130.
+  - filter: >-
+      IsInBand && req.Method == "POST" &&
+      req.URL.Path matches "^/web/dataset/call_(kw|button)/[a-z0-9_]+(\\.[a-z0-9_]+)*\\.config/[a-z0-9_]+$"
+    apply:
+      - RemoveInBandRuleByID(930130)
