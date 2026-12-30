@@ -243,8 +243,8 @@ Uji regresi (QA S5 03:52–04:04 UTC staging; QA S7 prod realm `platform`):
 Pemicu: alert 2026-12-30 di `javastunt-admin.staging.bimacreative.tech` — `PATCH /api/ops/*` diblok 911100 (method policy),
 dan import inventory diblok 932260 karena nama alat "Tail Bone" dibaca sebagai perintah `tail`.
 - `appsec-configs/javastunt-ops-crs-exclusions.yaml` (`local/javastunt-ops-crs-exclusions`), host itu saja:
-  911100 untuk PATCH/PUT/DELETE di `/api/*`; 932260 untuk POST path eksak `/api/ops/inventory/import`.
-- Belum tercakup: menyimpan nama seperti "Tail Bone" lewat form item (`POST`/`PATCH /items`) tetap 403 (932260).
+  911100 untuk PATCH/PUT/DELETE di `/api/*`; 932260 untuk POST `/api/ops/inventory/import`, POST `/api/ops/inventory/items`,
+  dan PATCH `/api/ops/inventory/items/<id>`.
 - **Urutan wajib:** salin file ke `data/config/appsec-configs/` SEBELUM `git pull` di `/opt/infra`. `acquis.d` di-mount langsung
   dari checkout; bila config yang dirujuk belum ada, restart/HUP berikutnya gagal → 403 di semua router ber-`crowdsec`.
 
@@ -257,7 +257,7 @@ docker exec crowdsec crowdsec -t                # harus exit 0 sebelum HUP
 docker exec crowdsec kill -HUP 1                # 403 fail-closed ±10 dtk di semua situs
 docker exec crowdsec cscli appsec-configs list | grep javastunt   # enabled,local
 ```
-- Uji 2026-12-30 di container sementara terisolasi: 15/15 sesuai harapan (176 baris alat klien lolos; SQLi/XSS/RCE di path import,
+- Uji 2026-12-30 di container sementara terisolasi: 19/19 sesuai harapan (176 baris alat klien lolos; SQLi/XSS/RCE di path import,
   dan PATCH ke host lain, tetap 403).
 - Rollback: hapus baris config di `acquis.d/appsec.yaml` + mount compose → `crowdsec -t` → HUP.
 
