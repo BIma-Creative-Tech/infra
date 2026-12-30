@@ -11,7 +11,7 @@ services:
   web:
     # Image is pinned HERE in git (tag + digest), not in .env: a tag is not a secret, deploy = PR. Built by
     # bctech-adm/led-website CI (image-stg job, NEXT_PUBLIC_SERVER_URL=staging). Rollback = revert the PR.
-    image: ghcr.io/bctech-adm/led-website:sha-c2a5b4e8b88e-stg@sha256:1ef47a23c8cd823a64cb07c16ea0f50a5c8fb991744d526abf51f28e938ba7bd
+    image: ghcr.io/bctech-adm/led-website:sha-d10aad817901-stg@sha256:619069c4d9a638fe64dfd2084146a4983bef721b2f1e9879adfe526ec8f2e4ca
     container_name: web-ditled-stg
     restart: unless-stopped
     user: "1001:1001"
