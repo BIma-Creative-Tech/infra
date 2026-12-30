@@ -4,10 +4,12 @@
 # Kenapa (alert 2026-12-30, 403 sebelum sampai app):
 #   - 911100 "Method is not allowed by policy": CRS default hanya GET/HEAD/POST/OPTIONS, sedangkan app memakai
 #     PATCH (/api/ops/*) dan PUT/DELETE (CMS /api/:entity/:id).
-#   - 932260 "Direct Unix Command Execution": nama alat "Tail Bone" di JSON (import, form item) dibaca sebagai perintah `tail`.
+#   - 932260 "Direct Unix Command Execution": isian yang diawali "Tail Bone" dibaca sebagai perintah `tail`.
+#   - 932230 "Unix Command Injection (2-3 chars)": catatan seperti "helm; cat hitam" dibaca sebagai perintah `cat`.
 #
-# Cakupan: HANYA dua rule itu. SQLi/XSS/LFI/protokol, rule RCE lain, vpatch-* dan generic rules tetap aktif.
-# 932260 hanya dilepas untuk import, buat item, dan edit item. App tidak menjalankan shell; tulis data wajib login + peran + cek Origin.
+# Cakupan: HANYA tiga rule itu. SQLi/XSS/LFI/protokol, rule RCE lain, vpatch-* dan generic rules tetap aktif.
+# 932260 + 932230 hanya dilepas untuk POST/PATCH /api/ops/* (semua form berisi teks bebas), KECUALI /api/ops/auth/* (login).
+# App tidak menjalankan shell; tulis data wajib login + peran + cek Origin.
 # Host lain (termasuk javastunt-web.staging dan prod klien) tidak tercakup.
 name: local/javastunt-ops-crs-exclusions
 default_remediation: ban
@@ -22,9 +24,9 @@ pre_eval:
   - filter: >-
       IsInBand &&
       req.Host == "javastunt-admin.staging.bimacreative.tech" &&
-      (
-        (req.Method == "POST" && req.URL.Path in ["/api/ops/inventory/import", "/api/ops/inventory/items"]) ||
-        (req.Method == "PATCH" && req.URL.Path matches "^/api/ops/inventory/items/[0-9]+$")
-      )
+      req.URL.Path startsWith "/api/ops/" &&
+      !(req.URL.Path startsWith "/api/ops/auth/") &&
+      req.Method in ["POST", "PATCH"]
     apply:
       - RemoveInBandRuleByID(932260)
+      - RemoveInBandRuleByID(932230)

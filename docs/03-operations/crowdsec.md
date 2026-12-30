@@ -238,14 +238,14 @@ Uji regresi (QA S5 03:52–04:04 UTC staging; QA S7 prod realm `platform`):
 | `POST …/platform-staging/…/token` `code=1' OR '1'='1 --` dari IP uji `10.100.0.251` (bukan hairpin) | 403 (SQLi tetap aktif) | 403 (router `auth-login`), alert 214 `sql_injection: 5` |
 | idem `code=abc` (kontrol benign) | bukan WAF | 401 dari Keycloak |
 
-### Pengecualian CRS 911100 + 932260 untuk Java Stunt opsi B staging (disetujui user 2026-12-30)
+### Pengecualian CRS 911100 + 932260 + 932230 untuk Java Stunt opsi B staging (disetujui user 2026-12-30)
 
 Pemicu: alert 2026-12-30 di `javastunt-admin.staging.bimacreative.tech` — `PATCH /api/ops/*` diblok 911100 (method policy),
 dan import inventory diblok 932260 karena nama alat "Tail Bone" dibaca sebagai perintah `tail`.
 - `appsec-configs/javastunt-ops-crs-exclusions.yaml` (`local/javastunt-ops-crs-exclusions`), host itu saja:
-  911100 untuk PATCH/PUT/DELETE di `/api/*`; 932260 untuk POST `/api/ops/inventory/import`, POST `/api/ops/inventory/items`,
-  dan PATCH `/api/ops/inventory/items/<id>`.
-- **Urutan wajib:** salin file ke `data/config/appsec-configs/` SEBELUM `git pull` di `/opt/infra`. `acquis.d` di-mount langsung
+  911100 untuk PATCH/PUT/DELETE di `/api/*`; 932260 + 932230 untuk POST/PATCH `/api/ops/*` kecuali
+  `/api/ops/auth/*` (teks bebas seperti "Tail Bone patah" atau "helm; cat hitam" di PO, adjustment, lokasi, inspeksi, mutasi).
+- **Urutan wajib saat pertama dipasang:** salin file ke `data/config/appsec-configs/` SEBELUM `git pull` di `/opt/infra`. `acquis.d` di-mount langsung
   dari checkout; bila config yang dirujuk belum ada, restart/HUP berikutnya gagal → 403 di semua router ber-`crowdsec`.
 
 ```bash
@@ -257,8 +257,9 @@ docker exec crowdsec crowdsec -t                # harus exit 0 sebelum HUP
 docker exec crowdsec kill -HUP 1                # 403 fail-closed ±10 dtk di semua situs
 docker exec crowdsec cscli appsec-configs list | grep javastunt   # enabled,local
 ```
-- Uji 2026-12-30 di container sementara terisolasi: 19/19 sesuai harapan (176 baris alat klien lolos; SQLi/XSS/RCE di path import,
-  dan PATCH ke host lain, tetap 403).
+- Uji 2026-12-30 di container sementara terisolasi: 35/35 sesuai harapan (176 baris alat klien dan teks bebas lolos; SQLi/XSS/LFI,
+  `cat /etc/passwd`, `python3 -c`, `$(...)`, login, CMS, dan host lain tetap 403).
+- Live 2026-12-30 22:00 WIB (HUP, 403 selama 10 dtk): 911100 + 932260 untuk item/import. Perluasan 932230 + semua form ops menyusul.
 - Rollback: hapus baris config di `acquis.d/appsec.yaml` + mount compose → `crowdsec -t` → HUP.
 
 ## Start / stop
