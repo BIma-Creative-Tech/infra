@@ -1,0 +1,28 @@
+# Java Stunt opsi B STAGING (ADR 0022) — pengecualian CRS sempit untuk host javastunt-admin.staging.bimacreative.tech SAJA.
+# Disetujui user 2026-12-30. Pola: pacetara-api-exclusions.yaml (911100) dan 9router-crs-exclusions.yaml (per ID).
+#
+# Kenapa (alert 2026-12-30, 403 sebelum sampai app):
+#   - 911100 "Method is not allowed by policy": CRS default hanya GET/HEAD/POST/OPTIONS, sedangkan app memakai
+#     PATCH (/api/ops/*) dan PUT/DELETE (CMS /api/:entity/:id).
+#   - 932260 "Direct Unix Command Execution": nama alat "Tail Bone" di JSON import dibaca sebagai perintah `tail`.
+#
+# Cakupan: HANYA dua rule itu. SQLi/XSS/LFI/protokol, rule RCE lain, vpatch-* dan generic rules tetap aktif.
+# 932260 hanya dilepas di path eksak import. App tidak menjalankan shell; tulis data wajib login + peran + cek Origin.
+# Host lain (termasuk javastunt-web.staging dan prod klien) tidak tercakup.
+name: local/javastunt-ops-crs-exclusions
+default_remediation: ban
+pre_eval:
+  - filter: >-
+      IsInBand &&
+      req.Host == "javastunt-admin.staging.bimacreative.tech" &&
+      req.URL.Path startsWith "/api/" &&
+      req.Method in ["PATCH", "PUT", "DELETE"]
+    apply:
+      - RemoveInBandRuleByID(911100)
+  - filter: >-
+      IsInBand &&
+      req.Host == "javastunt-admin.staging.bimacreative.tech" &&
+      req.URL.Path == "/api/ops/inventory/import" &&
+      req.Method == "POST"
+    apply:
+      - RemoveInBandRuleByID(932260)

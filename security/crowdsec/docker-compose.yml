@@ -58,6 +58,8 @@ services:
       - ./appsec-configs/oidc-backchannel-exclusions.yaml:/etc/crowdsec/appsec-configs/oidc-backchannel-exclusions.yaml:ro
       # PaceTara (2026-11-11): pengecualian CRS 911100 PATCH/PUT/DELETE pace-api /v1/. Nama config: local/pacetara-api-exclusions.
       - ./appsec-configs/pacetara-api-exclusions.yaml:/etc/crowdsec/appsec-configs/pacetara-api-exclusions.yaml:ro
+      # Java Stunt opsi B staging (2026-12-30): pengecualian CRS 911100 + 932260. Nama config: local/javastunt-ops-crs-exclusions.
+      - ./appsec-configs/javastunt-ops-crs-exclusions.yaml:/etc/crowdsec/appsec-configs/javastunt-ops-crs-exclusions.yaml:ro
       # T11: skenario lokal brute force SASL submission (infra/mail-postfix-sasl-bf). Log mail dibaca lewat
       # /var/log/host/mailserver/dms/ (mount /var/log di bawah) — acquis.d/mail.yaml.
       - ./scenarios/mail-postfix-sasl-bf.yaml:/etc/crowdsec/scenarios/mail-postfix-sasl-bf.yaml:ro

@@ -238,6 +238,29 @@ Uji regresi (QA S5 03:52–04:04 UTC staging; QA S7 prod realm `platform`):
 | `POST …/platform-staging/…/token` `code=1' OR '1'='1 --` dari IP uji `10.100.0.251` (bukan hairpin) | 403 (SQLi tetap aktif) | 403 (router `auth-login`), alert 214 `sql_injection: 5` |
 | idem `code=abc` (kontrol benign) | bukan WAF | 401 dari Keycloak |
 
+### Pengecualian CRS 911100 + 932260 untuk Java Stunt opsi B staging (disetujui user 2026-12-30)
+
+Pemicu: alert 2026-12-30 di `javastunt-admin.staging.bimacreative.tech` — `PATCH /api/ops/*` diblok 911100 (method policy),
+dan import inventory diblok 932260 karena nama alat "Tail Bone" dibaca sebagai perintah `tail`.
+- `appsec-configs/javastunt-ops-crs-exclusions.yaml` (`local/javastunt-ops-crs-exclusions`), host itu saja:
+  911100 untuk PATCH/PUT/DELETE di `/api/*`; 932260 untuk POST path eksak `/api/ops/inventory/import`.
+- Belum tercakup: menyimpan nama seperti "Tail Bone" lewat form item (`POST`/`PATCH /items`) tetap 403 (932260).
+- **Urutan wajib:** salin file ke `data/config/appsec-configs/` SEBELUM `git pull` di `/opt/infra`. `acquis.d` di-mount langsung
+  dari checkout; bila config yang dirujuk belum ada, restart/HUP berikutnya gagal → 403 di semua router ber-`crowdsec`.
+
+```bash
+cd /opt/infra && git fetch origin
+git show origin/main:security/crowdsec/appsec-configs/javastunt-ops-crs-exclusions.yaml > /root/js-waf.yaml
+install -m 0644 -o root -g root /root/js-waf.yaml security/crowdsec/data/config/appsec-configs/javastunt-ops-crs-exclusions.yaml
+git pull --ff-only
+docker exec crowdsec crowdsec -t                # harus exit 0 sebelum HUP
+docker exec crowdsec kill -HUP 1                # 403 fail-closed ±10 dtk di semua situs
+docker exec crowdsec cscli appsec-configs list | grep javastunt   # enabled,local
+```
+- Uji 2026-12-30 di container sementara terisolasi: 15/15 sesuai harapan (176 baris alat klien lolos; SQLi/XSS/RCE di path import,
+  dan PATCH ke host lain, tetap 403).
+- Rollback: hapus baris config di `acquis.d/appsec.yaml` + mount compose → `crowdsec -t` → HUP.
+
 ## Start / stop
 
 ```bash
