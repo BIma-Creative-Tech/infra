@@ -1,6 +1,6 @@
 # Java Stunt opsi B staging (ADR 0022) — ditulis manual, BUKAN hasil render (stack staging/javastunt-ops).
 #  - javastunt-admin.staging: SPA admin + CMS API + /api/ops → javastunt-ops-stg-api:3001
-#  - javastunt-web.staging: /api/*, /uploads/*, /jobrent/* → api (prioritas di atas router SPA publik yang dirender
+#  - javastunt-web.staging: /api/*, /jobrent/* → api (/uploads/* tetap ke SPA publik yang me-redirect ke CMS prod) (prioritas di atas router SPA publik yang dirender
 #    provision-web-client.sh, priority 1/100); sisanya tetap ke web-javastunt-staging.
 # Urutan middleware = konvensi: crowdsec → security-headers → ratelimit-* . Login CMS/ops punya limiter sendiri di app.
 http:
@@ -23,7 +23,7 @@ http:
         certResolver: le-http
     javastunt-ops-stg-web-api:
       entryPoints: [websecure]
-      rule: "Host(`javastunt-web.staging.bimacreative.tech`) && (PathPrefix(`/api/`) || PathPrefix(`/uploads/`) || PathPrefix(`/jobrent/`))"
+      rule: "Host(`javastunt-web.staging.bimacreative.tech`) && (PathPrefix(`/api/`) || PathPrefix(`/jobrent/`))"
       priority: 200
       middlewares: [crowdsec, security-headers, ratelimit-default]
       service: javastunt-ops-stg-api

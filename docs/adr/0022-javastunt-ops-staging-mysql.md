@@ -25,7 +25,7 @@
    Tanpa port host. API juga di `web-edge` (Traefik → :3001).
 4. **Secret** sebagai file (`secrets/*.secret`, tidak di git); app membaca `DB_PASSWORD_FILE`.
 5. **Routing:** `javastunt-admin.staging.bimacreative.tech` (SPA admin + API, same-origin untuk cookie ops SameSite=Strict);
-   `javastunt-web.staging…` path `/api/`, `/uploads/`, `/jobrent/` → api, sisanya SPA publik yang sudah ada.
+   `javastunt-web.staging…` path `/api/`, `/jobrent/` → api, sisanya SPA publik yang sudah ada (termasuk `/uploads/`, di-redirect ke CMS prod).
 6. **Backup:** tidak ada (data uji; bisa di-reset dan di-seed ulang). Data asli klien tidak disimpan di staging tanpa
    persetujuan user.
 
