@@ -9,7 +9,7 @@ http:
       entryPoints: [websecure]
       rule: "Host(`javastunt-admin.staging.bimacreative.tech`)"
       priority: 10
-      middlewares: [crowdsec, security-headers, ratelimit-default]
+      middlewares: [crowdsec, javastunt-ops-security-headers, ratelimit-default]
       service: javastunt-ops-stg-api
       tls:
         certResolver: le-http
@@ -29,6 +29,23 @@ http:
       service: javastunt-ops-stg-api
       tls:
         certResolver: le-http
+
+  middlewares:
+    # Salinan `security-headers` (middlewares/security-headers.yml) KHUSUS host admin Java Stunt — beda HANYA
+    # permissionsPolicy camera=(self): scan QR gear lewat kamera HP (Operasional › Inventory › Scan), 2026-12-30.
+    # Nilai lain WAJIB sama dengan security-headers.
+    javastunt-ops-security-headers:
+      headers:
+        stsSeconds: 604800
+        stsIncludeSubdomains: false
+        stsPreload: false
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: "strict-origin-when-cross-origin"
+        permissionsPolicy: "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
+        customResponseHeaders:
+          X-Powered-By: ""
+          Server: ""
 
   services:
     javastunt-ops-stg-api:
