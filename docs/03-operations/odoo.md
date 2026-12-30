@@ -201,6 +201,11 @@ memicu 933120 (PHP config directive) → 20× 403 → ban `infra/appsec-block-bu
 terbuka → ban `http-probing` 4 jam ("Access denied" di demo-erp; alert 10161/10218/10581). Hook ketiga: hanya
 rule 933120, POST, path `/mail/rtc/…`.
 
+**2026-12-30 — model `*.config` (`pos.config`).** `POST /web/dataset/call_kw/pos.config/web_name_search` (pilih
+toko di wizard Retail, dashboard Point of Sale) memicu 930130 (Restricted File Access, `.config/` di
+REQUEST_FILENAME) → 403. Hook keempat: hanya rule 930130, POST, path `/web/dataset/call_(kw|button)/<model>.config/<method>`;
+probe `/.git/config`, `/.env` tetap diblokir.
+
 ## SSO — `sh_auth_oidc` ↔ Keycloak, multi-tenant (plan 04, ADR 0008)
 
 Desain: ADR 0003 D2 + **ADR 0008** (satu realm, satu client per tenant-env, secret per DB dari file) + README modul
