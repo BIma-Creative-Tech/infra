@@ -1,0 +1,103 @@
+# FitLokal Gym (backend + web admin), STAGING saja. Repo: BIma-Creative-Tech/fitlokal-gym.
+#   api     = image dibuild lokal dari Dockerfile repo, tag <sha>-stg. Juga menyajikan web admin.
+#   migrate = one-shot node scripts/migrate.js sebelum api start, memakai role pemilik tabel.
+#   db      = PostgreSQL 16 khusus stack ini, network internal, tanpa port host. Tidak menyentuh postgres bersama.
+# Secret (TIDAK di git) dibuat scripts/bootstrap.sh di secrets/ (dir 0700 root). Jalankan sekali sebelum up pertama.
+# Deploy: docker compose up -d. Rollback: ganti tag image ke sebelumnya lalu up -d (migrasi hanya bertambah).
+# Backup: tidak ada. Hanya data uji, jangan isi data member asli.
+name: fitlokal-gym-stg
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  fitlokal-gym-stg-db:
+    <<: *hardening
+    image: postgres:16.15-bookworm@sha256:0ea6700a3b4f0ae6ce746519073558aed4d88a79d8d07622a9a644946c7319c4
+    container_name: fitlokal-gym-stg-db
+    user: "999:999"
+    command: [postgres, -c, shared_buffers=96MB, -c, max_connections=40]
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_superuser
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=peer --data-checksums"
+    secrets: [pg_superuser, pg_owner, pg_login]
+    tmpfs:
+      - /tmp:uid=999,gid=999,mode=1777,size=64m
+      - /var/run/postgresql:uid=999,gid=999,mode=0775,size=1m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    networks: [db-fitlokal-gym-stg]
+    healthcheck:
+      # Lewat TCP: server sementara saat init hanya mendengar di socket, jadi belum dianggap siap.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "gym_login", "-d", "gym"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 128
+
+  fitlokal-gym-stg-migrate:
+    <<: *hardening
+    image: fitlokal-gym:bbbca1e43393-stg
+    container_name: fitlokal-gym-stg-migrate
+    restart: "no"
+    command: ["node", "scripts/migrate.js"]
+    env_file: [./secrets/migrate.env]
+    depends_on:
+      fitlokal-gym-stg-db: { condition: service_healthy }
+    networks: [db-fitlokal-gym-stg]
+    mem_limit: 128m
+    cpus: 0.5
+
+  fitlokal-gym-stg-api:
+    <<: *hardening
+    image: fitlokal-gym:bbbca1e43393-stg
+    container_name: fitlokal-gym-stg-api
+    env_file: [./secrets/app.env]
+    environment:
+      TZ: Asia/Jakarta
+      PORT: "3000"
+      TRUST_PROXY: "10.100.11.0/24" # web-edge, tempat Traefik
+      COOKIE_SECURE: "true"
+      FCM_CREDENTIALS_FILE: /run/secrets/fcm
+    secrets: [fcm]
+    tmpfs:
+      - /tmp:uid=1000,gid=1000,mode=0700,size=32m
+    depends_on:
+      fitlokal-gym-stg-migrate: { condition: service_completed_successfully }
+    # web-edge: Traefik ke :3000 dan jalan keluar ke FCM. Tanpa port publik. Healthcheck ada di Dockerfile.
+    networks: [web-edge, db-fitlokal-gym-stg]
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+
+secrets:
+  pg_superuser: { file: ./secrets/pg_superuser.secret }
+  pg_owner: { file: ./secrets/pg_owner.secret }
+  pg_login: { file: ./secrets/pg_login.secret }
+  fcm: { file: ./secrets/fcm-sender.json }
+
+volumes:
+  pgdata:
+
+networks:
+  web-edge:
+    external: true
+    name: web-edge
+  # ADR 0010: satu network internal per database (blok db-* 10.100.20.0-10.100.39.0).
+  db-fitlokal-gym-stg:
+    name: db-fitlokal-gym-stg
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.100.35.0/24
+          gateway: 10.100.35.1
