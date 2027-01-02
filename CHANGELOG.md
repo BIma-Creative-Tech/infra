@@ -8,6 +8,9 @@ file `VERSION`.
 
 ## [Unreleased]
 
+### Changed
+- 2027-01-02 staging FitLokal Gym: image `fitlokal-gym:d6d6aa6509c5-stg` dari `main` (QR kode rutinitas, menu Alat web admin). Tanpa migrasi baru.
+
 ### Added
 - 2027-01-02 staging FitLokal Gym: stack `staging/fitlokal-gym` (API + web admin, PostgreSQL 16 sendiri di network
   internal `db-fitlokal-gym-stg` 10.100.35.0/24) di `fitlokal-gym.staging.bimacreative.tech`. Secret dibuat
