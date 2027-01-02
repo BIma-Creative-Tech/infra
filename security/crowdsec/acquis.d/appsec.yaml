@@ -31,5 +31,8 @@ appsec_configs:
   # Java Stunt opsi B staging: pre_eval — HANYA 911100 (PATCH/PUT/DELETE /api/*) dan 932260 + 932230 (POST/PATCH /api/ops/*), host
   # javastunt-admin.staging — appsec-configs/javastunt-ops-crs-exclusions.yaml.
   - local/javastunt-ops-crs-exclusions
+  # FitLokal Gym staging: pre_eval — HANYA 911100 (PATCH/PUT/DELETE /v1/*) dan tag attack-rce + attack-injection-php di
+  # empat endpoint foto, host fitlokal-gym.staging — appsec-configs/fitlokal-gym-crs-exclusions.yaml.
+  - local/fitlokal-gym-crs-exclusions
 labels:
   type: appsec

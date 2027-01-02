@@ -1,0 +1,28 @@
+# FitLokal Gym STAGING: pengecualian CRS sempit untuk host fitlokal-gym.staging.bimacreative.tech SAJA.
+# Disetujui user 2027-01-02. Pola: pacetara-api-exclusions.yaml (911100) dan javastunt-ops-crs-exclusions.yaml.
+#
+# Kenapa (alert 2027-01-02, 403 sebelum sampai app):
+#   - 911100 "Method is not allowed by policy": CRS default hanya GET/HEAD/POST/OPTIONS, app memakai PATCH/PUT/DELETE.
+#   - 932230, 932235, 932260, 933120: foto base64 di field JSON `image` kebetulan memuat potongan seperti nama perintah.
+#
+# Cakupan: 911100 untuk PATCH/PUT/DELETE di /v1/*. Tag attack-rce dan attack-injection-php HANYA di empat endpoint foto.
+# SQLi/XSS/LFI/protokol, vpatch-*, dan generic rules tetap aktif, juga di endpoint foto.
+# App menolak isi yang bukan base64 JPEG/PNG, mewajibkan login di endpoint itu, dan tidak menjalankan shell atau PHP.
+name: local/fitlokal-gym-crs-exclusions
+default_remediation: ban
+pre_eval:
+  - filter: >-
+      IsInBand &&
+      req.Host == "fitlokal-gym.staging.bimacreative.tech" &&
+      req.URL.Path startsWith "/v1/" &&
+      req.Method in ["PATCH", "PUT", "DELETE"]
+    apply:
+      - RemoveInBandRuleByID(911100)
+  - filter: >-
+      IsInBand &&
+      req.Host == "fitlokal-gym.staging.bimacreative.tech" &&
+      ((req.Method == "PUT" && req.URL.Path matches "^/v1/my/photos/[0-9a-f-]{36}$") ||
+       (req.Method == "POST" && req.URL.Path in ["/v1/my/food-scan", "/v1/my/attendance/in", "/v1/my/attendance/out"]))
+    apply:
+      - RemoveInBandRuleByTag("attack-rce")
+      - RemoveInBandRuleByTag("attack-injection-php")
