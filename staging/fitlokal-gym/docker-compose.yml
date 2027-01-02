@@ -47,7 +47,7 @@ services:
 
   fitlokal-gym-stg-migrate:
     <<: *hardening
-    image: fitlokal-gym:bbbca1e43393-stg
+    image: fitlokal-gym:d6d6aa6509c5-stg
     container_name: fitlokal-gym-stg-migrate
     restart: "no"
     command: ["node", "scripts/migrate.js"]
@@ -60,7 +60,7 @@ services:
 
   fitlokal-gym-stg-api:
     <<: *hardening
-    image: fitlokal-gym:bbbca1e43393-stg
+    image: fitlokal-gym:d6d6aa6509c5-stg
     container_name: fitlokal-gym-stg-api
     env_file: [./secrets/app.env]
     environment:
