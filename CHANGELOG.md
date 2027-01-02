@@ -9,6 +9,10 @@ file `VERSION`.
 ## [Unreleased]
 
 ### Added
+- 2027-01-02 staging FitLokal Gym: stack `staging/fitlokal-gym` (API + web admin, PostgreSQL 16 sendiri di network
+  internal `db-fitlokal-gym-stg` 10.100.35.0/24) di `fitlokal-gym.staging.bimacreative.tech`. Secret dibuat
+  `scripts/bootstrap.sh`. Tanpa backup, hanya data uji. Pengecualian WAF sempit
+  `local/fitlokal-gym-crs-exclusions` (PATCH/PUT/DELETE dan isi foto) untuk host itu saja.
 - 2026-12-30 role `claude_sessions`: sesi `bctone-store` (modul BCTOne di Odoo Apps Store), dikenali dari link Remote
   Control (`claude_sessions_links`); percakapan yang sedang terbuka tidak dibuka dua kali.
 - 2026-12-30 role `claude_sessions`: service `claude-sessions` menyalakan sesi Claude Code `proyekkas`, `proyekkas-2`,

@@ -1,0 +1,23 @@
+# FitLokal Gym staging: fitlokal-gym.staging.bimacreative.tech → fitlokal-gym-stg-api:3000 (network web-edge).
+# Stack: /opt/infra/staging/fitlokal-gym. Ditulis manual, bukan hasil render.
+# Login, kode, dan pendaftaran dibatasi per IP oleh aplikasi sendiri (10 dan 5 per menit).
+http:
+  routers:
+    fitlokal-gym-stg:
+      entryPoints: [websecure]
+      rule: "Host(`fitlokal-gym.staging.bimacreative.tech`)"
+      priority: 10
+      middlewares: [crowdsec, security-headers, ratelimit-default]
+      service: fitlokal-gym-stg
+      tls:
+        certResolver: le-http
+
+  services:
+    fitlokal-gym-stg:
+      loadBalancer:
+        servers:
+          - url: "http://fitlokal-gym-stg-api:3000"
+        healthCheck:
+          path: /health
+          interval: 30s
+          timeout: 5s

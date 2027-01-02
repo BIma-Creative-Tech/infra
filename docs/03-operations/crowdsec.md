@@ -262,6 +262,15 @@ docker exec crowdsec cscli appsec-configs list | grep javastunt   # enabled,loca
 - Live 2026-12-30 22:00 WIB (HUP, 403 selama 10 dtk): 911100 + 932260 untuk item/import. Perluasan 932230 + semua form ops menyusul.
 - Rollback: hapus baris config di `acquis.d/appsec.yaml` + mount compose → `crowdsec -t` → HUP.
 
+### Pengecualian CRS untuk FitLokal Gym staging (disetujui user 2027-01-02)
+
+- `appsec-configs/fitlokal-gym-crs-exclusions.yaml` (`local/fitlokal-gym-crs-exclusions`), host `fitlokal-gym.staging.bimacreative.tech` saja:
+  911100 untuk PATCH/PUT/DELETE di `/v1/*`, serta tag `attack-rce` + `attack-injection-php` di empat endpoint foto
+  (base64 acak terbaca sebagai nama perintah). SQLi/XSS/LFI, vpatch, dan generic rules tetap aktif di semua path.
+- Uji di container sementara: 29/29 sesuai harapan. Live 16:40 WIB lewat HUP, 403 fail-closed ±15 dtk di semua situs.
+- Foto 250 KB butuh ±2 dtk dan 700 KB ±7 dtk pemeriksaan WAF, mendekati batas 10 dtk bila server sibuk.
+- Cara pasang dan rollback sama dengan bagian Java Stunt di atas.
+
 ## Start / stop
 
 ```bash
